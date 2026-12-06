@@ -34,6 +34,10 @@ Models in the addon that can't be worn (hands, weapon and prop models, animation
 failing a check) are listed under the usable ones, greyed out in red, up to 30 of them. Hover or
 right-click one to see why it was rejected.
 
+The Workshop browser hides items over your `outfitter_maxsize`. If you have raised it above the
+default 70 MB, items over 70 MB get an orange size badge and a warning in their quick view: most
+players keep the default limit and won't download (or see) those outfits.
+
 ### Screenshots
 
 ![](http://i.imgur.com/hFsWKi4.png)
@@ -82,7 +86,7 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_unsafe` | `0` | Remove some outfit checks (not saved, for self only) |
 | `outfitter_friendsonly` | `0` | Block outfits from non-friends |
 | `outfitter_failsafe` | `0` | Ticked automatically if crash detected after applying outfit |
-| `outfitter_maxsize` | `60` | Max download size (MB) for an outfit + selected dependencies |
+| `outfitter_maxsize` | `70` | Max download size (MB) for an outfit + selected dependencies |
 | `outfitter_gui_focusdim` | `0` | Dim GUI when mouse leaves the window |
 | `outfitter_gui_legacy` | `0` | Open the old Outfitter window instead of the new one (also in both GUIs' settings) |
 | `outfitter_player_menu` | `1` | Show a menu item on each player to open their outfit workshop page |
