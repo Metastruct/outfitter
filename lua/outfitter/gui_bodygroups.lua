@@ -92,7 +92,7 @@ function PANEL:CreatePanels()
 	local skin_count = #self.skins
 	if skin_count > 1 then
 		local current = on_model and math.Clamp(pl:GetSkin(), 0, skin_count - 1) or 0
-		local combo = self:AddRow(language.GetPhrase("skin"), "#outfitter_skin_tip")
+		local combo = self:AddRow(language.GetPhrase("outfitter_skin"), "#outfitter_skin_tip")
 		combo:SetEnabled(on_model)
 		for id = 1, skin_count do
 			combo:AddChoice(SkinName(self.skins, id), id - 1, id - 1 == current)

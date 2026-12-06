@@ -110,7 +110,7 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 
 	local frame = vgui.Create('DFrame', nil, 'dependency selector')
 	frame:SetDeleteOnClose(true)
-	frame:SetTitle("Outfitter dependencies")
+	frame:SetTitle("#outfitter_deps_title")
 	frame:SetIcon('icon16/bricks.png')
 	frame:SetSize(math.min(ScrW() - 64, 720), math.min(ScrH() - 64, 560))
 	frame.Paint = paint_frame
@@ -227,11 +227,11 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 		local maxsize = OutfitMaxSize()
 		local oversize = maxsize > 0.1 and size > maxsize
 
-		status:SetText(("%d selected, %s dependencies, %s with outfit, %s limit"):format(count,
+		status:SetText(L("outfitter_deps_status", count,
 			string.NiceSize(dependency_size), string.NiceSize(size),
-			maxsize > 0.1 and string.NiceSize(maxsize) or "no"))
+			maxsize > 0.1 and NiceLimitSize(maxsize) or L"outfitter_deps_nolimit"))
 		status:SetTextColor(oversize and status_error_color or status_ok_color)
-		accept:SetText(oversize and "Increase limit and accept" or "Use selected dependencies")
+		accept:SetText(oversize and "#outfitter_deps_increase" or "#outfitter_deps_useselected")
 	end
 
 	local seen = {}
@@ -258,12 +258,12 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 		local check = row:Add("DCheckBoxLabel")
 		check:Dock(FILL)
 		check:DockMargin(math.max(0, depth - 1) * 16, 2, 4, 2)
-		local text = ("%s [%s] (%s)"):format(node.title or "Unknown workshop item", id, string.NiceSize(node.size))
+		local text = ("%s [%s] (%s)"):format(node.title or L"outfitter_deps_unknownitem", id, string.NiceSize(node.size))
 		if node.error then
-			text = text .. " - unavailable: " .. node.error
+			text = L("outfitter_deps_rowunavail", text, node.error)
 		end
 		check:SetText(text)
-		check:SetTooltip(node.error and ("Unavailable: " .. node.error) or ("Workshop " .. id))
+		check:SetTooltip(node.error and L("outfitter_deps_unavailable", node.error) or L("outfitter_deps_workshop", id))
 		check:SetChecked(selected[id] and true or false)
 		check:SetEnabled(not node.error)
 		set_check_text_color(check, node.error and unavailable_color or text_color)
@@ -415,7 +415,7 @@ function PANEL:CreateOutfitPage(page)
 	clear_history:SetText("#gameui_clearbutton")
 	clear_history:SetImage('icon16/bin.png')
 	clear_history.DoClick = function()
-		GUIClearHistory()
+		UIClearHistory()
 	end
 
 	local history_label = history_header:Add('DLabel')
@@ -428,6 +428,61 @@ function PANEL:CreateOutfitPage(page)
 	self.mdlhist = mdlhist
 	mdlhist:Dock(FILL)
 	mdlhist:SetOverlap(-4)
+
+	-- wear on join: what is saved, and saving, re-wearing and forgetting it, in one strip
+	local autowear = page:Add('DPanel')
+	self.pnl_autowear = autowear
+	autowear:Dock(BOTTOM)
+	autowear:DockMargin(0, 6, 0, 0)
+	autowear:DockPadding(6, 4, 4, 4)
+	autowear:SetTall(32)
+
+	local aw_icon = autowear:Add('DImage')
+	aw_icon:Dock(LEFT)
+	aw_icon:DockMargin(0, 4, 6, 4)
+	aw_icon:SetWide(16)
+	aw_icon:SetImage('icon16/arrow_refresh.png')
+
+	local aw_forget = autowear:Add('DButton')
+	self.btn_autowear_forget = aw_forget
+	aw_forget:Dock(RIGHT)
+	aw_forget:DockMargin(4, 0, 0, 0)
+	aw_forget:SetWide(24)
+	aw_forget:SetText("")
+	aw_forget:SetImage('icon16/cross.png')
+	aw_forget:SetTooltip("#outfitter_autowear_cleartip")
+	aw_forget.DoClick = function()
+		ClearAutowear()
+		self:RefreshStatus()
+	end
+
+	local aw_wear = autowear:Add('DButton')
+	self.btn_loadsaved = aw_wear
+	aw_wear:Dock(RIGHT)
+	aw_wear:DockMargin(4, 0, 0, 0)
+	aw_wear:SetWide(110)
+	aw_wear:SetText("#outfitter_autowear_wear")
+	aw_wear:SetImage('icon16/user_go.png')
+	aw_wear.DoClick = function()
+		co(coDoAutowear)
+	end
+
+	local aw_save = autowear:Add('DButton')
+	self.btn_autowear_save = aw_save
+	aw_save:Dock(RIGHT)
+	aw_save:SetWide(140)
+	aw_save:SetText("#outfitter_autowear_save")
+	aw_save:SetTooltip("#outfitter_autoweartip")
+	aw_save:SetImage('icon16/disk.png')
+	aw_save.DoClick = function()
+		SetAutowear()
+		self:RefreshStatus()
+	end
+
+	local aw_label = autowear:Add('DLabel')
+	self.lbl_autowear = aw_label
+	aw_label:Dock(FILL)
+	aw_label:SetDark(true)
 
 	local actions = page:Add('EditablePanel')
 	actions:Dock(BOTTOM)
@@ -442,7 +497,7 @@ function PANEL:CreateOutfitPage(page)
 	send:SetTooltip("#outfitter_broadcastof")
 	send:SetImage('icon16/transmit.png')
 	send.DoClick = function()
-		GUIBroadcastMyOutfit()
+		UIBroadcastMyOutfit()
 	end
 
 	local thirdperson = actions:Add('DCheckBoxLabel')
@@ -455,33 +510,6 @@ function PANEL:CreateOutfitPage(page)
 	thirdperson:SizeToContents()
 	thirdperson.OnChange = function(_, value)
 		ToggleThirdperson(value and true or false)
-	end
-
-	local autowear = actions:Add('DCheckBoxLabel')
-	self.chk_autowear = autowear
-	autowear:Dock(LEFT)
-	autowear:DockMargin(12, 6, 0, 6)
-	autowear:SetText("#outfitter_wearonjoin")
-	autowear:SetTooltip("#outfitter_autoweartip")
-	autowear:SetDark(true)
-	autowear:SizeToContents()
-	autowear.OnChange = function(_, value)
-		if value then
-			SetAutowear()
-		else
-			ClearAutowear()
-		end
-		self:RefreshStatus()
-	end
-
-	local load_saved = actions:Add('DButton')
-	self.btn_loadsaved = load_saved
-	load_saved:Dock(RIGHT)
-	load_saved:SetWide(130)
-	load_saved:SetText("#outfitter_loadsaved")
-	load_saved:SetImage('icon16/transmit_go.png')
-	load_saved.DoClick = function()
-		co(coDoAutowear)
 	end
 
 	local hint = page:Add('DLabel')
@@ -512,7 +540,7 @@ function PANEL:CreateOutfitPage(page)
 			local dependency_manifest, err = coUIReviewDependencies(wsid, UIGetDependencyManifest())
 			if dependency_manifest == false then return end
 			if not dependency_manifest then
-				return UIError("Dependency review failed: " .. tostring(err))
+				return UIError(L("outfitter_depreviewfailed", err))
 			end
 
 			UIApplyDependencyManifest(dependency_manifest)
@@ -612,10 +640,12 @@ function PANEL:CreateSettingsPage(page)
 	Check(general, "#outfitter_guesschands", Tag .. "_hands", "#outfitter_guesschandstip")
 	Check(general, "#outfitter_uisfx", Tag .. "_sounds", "#outfitter_uisfxtip")
 	Check(general, "#outfitter_dimgui", Tag .. "_gui_focusdim", "#outfitter_dimguitip")
+	Check(general, "#outfitter_gui_legacy", Tag .. "_gui_legacy", "#outfitter_gui_legacytip")
 	Check(general, "#outfitter_ofitinfocontext", Tag .. "_info_hud", "#outfitter_ofitinfocontexttip")
 
 	local downloads = Form("#outfitter_set_downloads", true)
 	Slider(downloads, "#outfitter_maxdlsize", Tag .. "_maxsize", 256, "#outfitter_maxdlsizetip")
+	downloads:Help(OutfitDefaultMaxSizeText())
 	Check(downloads, "#outfitter_allow_wsdeps", Tag .. "_allow_dependencies", "#outfitter_allow_wsdepstip")
 	Slider(downloads, "#outfitter_dldistance", Tag .. "_distance", 5000, "#outfitter_dldistancetip")
 
@@ -803,9 +833,17 @@ function PANEL:RefreshStatus()
 
 	local saved = GetAutowear()
 	local saved_current = saved and current and saved.mdl == current.mdl and tostring(saved.wsid) == tostring(current.download_path)
-	self.chk_autowear:SetChecked(saved_current and true or false)
-	self.chk_autowear:SetEnabled((current or saved_current) and true or false)
-	self.btn_loadsaved:SetVisible((saved and not saved_current) and true or false)
+	if saved then
+		self.lbl_autowear:SetText(L("outfitter_autowear_saved", MDLToUI(saved.mdl)))
+		self.lbl_autowear:SetTooltip(tostring(saved.mdl) .. "\n" .. tostring(saved.wsid))
+	else
+		self.lbl_autowear:SetText("#outfitter_autowear_off")
+		self.lbl_autowear:SetTooltip("#outfitter_loadsavednone")
+	end
+	self.btn_autowear_save:SetEnabled((current and not saved_current) and true or false)
+	self.btn_loadsaved:SetEnabled((saved and not saved_current) and true or false)
+	self.btn_loadsaved:SetTooltip(saved and L("outfitter_loadsavedtip", MDLToUI(saved.mdl)) or L"outfitter_loadsavednone")
+	self.btn_autowear_forget:SetEnabled(saved and true or false)
 end
 
 gui_readytosend = false
@@ -840,29 +878,6 @@ function PANEL:WantOutfitMDL(wsid, mdl, title)
 	return worker
 end
 
-function GUIBroadcastMyOutfit()
-	local mdl, wsid = UIBroadcastMyOutfit()
-	if mdl and wsid then
-		co(function()
-			local self = GUIPanel()
-			--if self and self.lbl_chosen:IsValid() then
-			--	self.lbl_chosen:SetText( "Loading info..." )
-			--end
-
-
-
-			local info = co_steamworks_FileInfo(wsid)
-			local title = info.title
-			local self = GUIPanel()
-			--if self and self.lbl_chosen:IsValid() then
-			--	self.lbl_chosen:SetText( title or "" )
-			--end
-			if not title then return end
-			GUIAddHistory(wsid, title, mdl)
-		end)
-	end
-end
-
 local want_n
 local choosing
 function GUIChooseMDL(n)
@@ -891,6 +906,147 @@ function GUIChooseMDL(n)
 	return mdl
 end
 
+-- right-click details for a model list row, shared with gui_legacy.lua --
+
+function GUIModelMenu(dat, rejected)
+	local path = dat and dat.Name
+	if not path then return end
+
+	local m = DermaMenu()
+	local summary = { path }
+
+	if rejected then
+		local header = m:AddOption("#outfitter_reject_title")
+		header:SetIcon('icon16/exclamation.png')
+		header:SetEnabled(false)
+		summary[#summary + 1] = language.GetPhrase("outfitter_reject_title")
+		for _, reason in ipairs(UIGetRejectReasons(dat)) do
+			summary[#summary + 1] = "  " .. reason
+			m:AddOption(reason, function() SetClipboardText(reason) end):SetIcon('icon16/error.png')
+		end
+		m:AddSpacer()
+	end
+
+	local function Line(text, icon)
+		summary[#summary + 1] = text
+		local opt = m:AddOption(text, function() SetClipboardText(text) end)
+		opt:SetIcon(icon)
+		return opt
+	end
+
+	m:AddOption(path, function() SetClipboardText(path) end):SetIcon('icon16/page_copy.png')
+	local wsid = UIGetWSID()
+	if wsid then
+		summary[#summary + 1] = "Workshop " .. wsid
+		m:AddOption(L("outfitter_mdlinfo_copywsid", wsid), function() SetClipboardText(tostring(wsid)) end)
+			:SetIcon('icon16/world_link.png')
+	end
+	m:AddSpacer()
+
+	local info, err = UIGetModelInfo(path)
+	if not info then
+		m:AddOption(L("outfitter_mdlinfo_failed", err)):SetIcon('icon16/error.png')
+		m:Open()
+		return m
+	end
+
+	local missing = table.Count(info.missing)
+	local sub, opt = m:AddSubMenu(L("outfitter_mdlinfo_textures", #info.textures, missing))
+	opt:SetIcon(missing > 0 and 'icon16/picture_error.png' or 'icon16/picture.png')
+	summary[#summary + 1] = L("outfitter_mdlinfo_textures", #info.textures, missing)
+	for _, name in ipairs(info.textures) do
+		local text = info.missing[name] and L("outfitter_mdlinfo_missing", name) or name
+		summary[#summary + 1] = "  " .. text
+		sub:AddOption(text, function() SetClipboardText(name) end)
+			:SetIcon(info.missing[name] and 'icon16/error.png' or 'icon16/picture.png')
+	end
+
+	local dirs, dopt = m:AddSubMenu(L("outfitter_mdlinfo_texturedirs", #info.texturedirs))
+	dopt:SetIcon('icon16/folder_picture.png')
+	summary[#summary + 1] = L("outfitter_mdlinfo_texturedirs", #info.texturedirs)
+	for _, dir in ipairs(info.texturedirs) do
+		summary[#summary + 1] = "  materials/" .. dir
+		dirs:AddOption("materials/" .. dir, function() SetClipboardText("materials/" .. dir) end):SetIcon('icon16/folder.png')
+	end
+
+	Line(L("outfitter_mdlinfo_skins", info.skins or 0), 'icon16/palette.png')
+	Line(L("outfitter_mdlinfo_bodygroups", info.bodygroups or 0), 'icon16/group.png')
+	Line(L("outfitter_mdlinfo_bones", info.bones or 0), 'icon16/chart_organisation.png')
+	Line(L("outfitter_mdlinfo_attachments", info.attachments or 0), 'icon16/attach.png')
+	Line(L("outfitter_mdlinfo_sequences", info.sequences or 0), 'icon16/film.png')
+	Line(L("outfitter_mdlinfo_flexes", info.flexes or 0), 'icon16/emoticon_smile.png')
+	if info.size then
+		Line(L("outfitter_mdlinfo_size", string.NiceSize(info.size)), 'icon16/drive.png')
+	end
+	if info.name and info.name ~= "" then
+		Line(L("outfitter_mdlinfo_name", info.name), 'icon16/tag_blue.png')
+	end
+
+	m:AddSpacer()
+	m:AddOption("#outfitter_mdlinfo_copyall", function()
+		SetClipboardText(table.concat(summary, "\n"))
+	end):SetIcon('icon16/page_white_copy.png')
+
+	m:Open()
+	return m
+end
+
+-- Model list rows: remember the entry and open the details menu on right-click
+-- without selecting the row (selecting would wear the model).
+local line_base = baseclass.Get("DListView_Line")
+function GUIModelLine(line, dat, rejected)
+	line.outfitter_mdl = dat
+	line.outfitter_rejected = rejected
+	line.OnMousePressed = function(s, mc)
+		if mc == MOUSE_RIGHT then
+			GUIModelMenu(s.outfitter_mdl, s.outfitter_rejected)
+			return
+		end
+		if s.outfitter_rejected then
+			surface.PlaySound "common/wpn_denyselect.wav"
+			return
+		end
+		return line_base.OnMousePressed(s, mc)
+	end
+	return line
+end
+
+local COL_REJECTED = Color(150, 70, 70)
+local COL_REJECTED_BG = Color(240, 30, 30, 35)
+
+-- Rejected models: greyed red, not selectable, reasons on right-click and hover
+local function RejectedLine(list, text, dat)
+	local line = list:AddLine(text)
+	if dat then
+		GUIModelLine(line, dat, true)
+		line:SetTooltip(table.concat(UIGetRejectReasons(dat), "\n"))
+	else
+		line.OnMousePressed = function() end
+	end
+	for _, col in pairs(line.Columns or {}) do
+		col:SetTextColor(COL_REJECTED)
+	end
+	local Paint = line.Paint
+	line.Paint = function(s, w, h)
+		local r = Paint and Paint(s, w, h)
+		surface.SetDrawColor(COL_REJECTED_BG)
+		surface.DrawRect(0, 0, w, h)
+		return r
+	end
+	return line
+end
+
+-- Appends the addon's rejected models (at most 30) to a model list
+function GUIAddRejectedLines(list)
+	local rejected, total = UIGetRejectedModels(30)
+	for _, dat in ipairs(rejected) do
+		RejectedLine(list, L("outfitter_invalidmodel", MDLToUI(dat.Name)), dat)
+	end
+	if total > #rejected then
+		RejectedLine(list, L("outfitter_reject_more", total - #rejected))
+	end
+end
+
 function GUIRebuildBGE()
 	local gui = GUIPanel()
 	if not gui then return end
@@ -899,65 +1055,15 @@ function GUIRebuildBGE()
 	gui.content:RefreshBGE()
 end
 
+hook.Add("OutfitterUIState", Tag .. '_gui', function()
+	GUIRefresh()
+end)
+
 hook.Add("OutfitApply", Tag .. '_bge', function(pl, mdl)
 	if pl == LocalPlayer() and mdl then
 		GUIRebuildBGE()
 	end
 end)
-
-function GUIClearHistory()
-	GUIDelHistory(-1)
-end
-
-local function SAVE(t)
-	local s = json.encode(t)
-	util.SetPData("0", Tag, s)
-end
-
-local function LOAD()
-	local s = util.GetPData("0", Tag, false)
-	if not s or s == "" or s == "nil" then return {} end
-	local t = json.decode(s)
-	return t or {}
-end
-
-local hist
-function GUIAddHistory(wsid, title, mdl)
-	if not title or not mdl or not wsid then return end
-	if not hist then
-		GUIGetHistory()
-	end
-	for k, v in next, hist do
-		local wsid2, mdl2 = v[1], v[2]
-		if tostring(wsid2) == tostring(wsid) and mdl2 == mdl then
-			table.remove(hist, k)
-			break
-		end
-	end
-
-	local t = { wsid, mdl, title }
-	table.insert(hist, t)
-	SAVE(hist)
-
-	GUIRefresh()
-
-	return t
-end
-
-function GUIGetHistory()
-	if not hist then hist = LOAD() end
-	return hist
-end
-
-function GUIDelHistory(n)
-	if n < 0 then table.Empty(hist) end
-	local ret = table.remove(hist, n)
-	SAVE(hist)
-
-	GUIRefresh()
-
-	return ret
-end
 
 function GUICheckTransmit()
 	local gui = GUIPanel()
@@ -997,9 +1103,8 @@ function PANEL:RefreshDependencyButton()
 
 		local has_dependencies = graph and graph.count > 0
 		button:SetEnabled(has_dependencies)
-		button:SetTooltip(has_dependencies and "Review the dependencies sent with this outfit" or
-			(graph and "This workshop outfit does not declare dependencies" or
-				("Could not read dependencies: " .. tostring(err))))
+		button:SetTooltip(has_dependencies and "#outfitter_review_deps" or
+			(graph and "#outfitter_deps_none" or L("outfitter_deps_readfail", err)))
 	end)
 end
 
@@ -1035,7 +1140,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 				self.lbl_chosen:SetText("#outfitter_badgma")
 			else
 				local size = hdrs and hdrs["Content-Length"] and tonumber(hdrs["Content-Length"])
-				self.lbl_chosen:SetText(("GMA HEAD OK (%s)"):format(size and string.NiceSize(size) or "Size Unknown!"))
+				self.lbl_chosen:SetText(L("outfitter_gmaheadok", size and string.NiceSize(size) or L"outfitter_sizeunknown"))
 			end
 		end
 	end)
@@ -1053,7 +1158,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 		if trychoose_mdl and trychoose_mdl == dat.Name then
 			chosen = true
 		end
-		local pnl = self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???")
+		local pnl = GUIModelLine(self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???"), dat)
 
 		if chosen and chosen == true then
 			chosen = pnl
@@ -1064,16 +1169,9 @@ function PANEL:DoRefresh(trychoose_mdl)
 		end
 	end
 
-	local extra = UIGetMDLListExtra()
-	if extra and extra.discards then
-		for k, dat in next, extra.discards or {} do
-			local name = dat.Name and MDLToUI(dat.Name) or "???"
-			local pnl = self.mdllist:AddLine(language.GetPhrase("outfitter_invalidmodel"):format(name))
-			pnl:SetTooltip(dat.error_player or dat.error_vvd or "INVALID MODEL")
-		end
-	end
+	GUIAddRejectedLines(self.mdllist)
 
-	local history = GUIGetHistory()
+	local history = UIGetHistory()
 	self.history_row:SetVisible(#history > 0)
 	self.history_row:GetParent():InvalidateLayout()
 
@@ -1095,9 +1193,9 @@ function PANEL:DoRefresh(trychoose_mdl)
 					gui.OpenURL(("https://steamcommunity.com/workshop/filedetails/?id=%d"):format(wsid))
 				end):SetIcon 'icon16/world.png'
 				m:AddOption("#gameui_delete", function()
-					for n, vv in next, GUIGetHistory() do
+					for n, vv in next, UIGetHistory() do
 						if vv == v then
-							GUIDelHistory(n)
+							UIDelHistory(n)
 							return
 						end
 					end
@@ -1285,6 +1383,9 @@ function PANEL:Show(_, trychoose_mdl)
 		ToggleThirdperson(true)
 	end
 	self:DoRefresh(trychoose_mdl)
+
+	-- show an outfit worn without going through the UI (autowear, api.apply, Lua refresh)
+	co(coUIAdoptCurrentOutfit)
 end
 
 function PANEL:DoRefresh(trychoose_mdl)
@@ -1330,31 +1431,13 @@ function GUIOpen(_, trychoose_mdl)
 	return m_vGUIDlg
 end
 
-if NOUI then return end
-concommand.Add(Tag .. '_open', function()
-	GUIOpen()
-end, nil, "Open the outfit selection GUI")
---RunConsoleCommand(Tag..'_open')
-
-
-
-
--- button --
-
-
-
-local icon = "icon64/outfitter.png"
-icon = file.Exists("materials/" .. icon, 'GAME') and icon or "icon64/playermodel.png"
-
-list.Set("DesktopWindows", Tag, {
-	title     = "Outfitter",
-	icon      = icon,
-	width     = 1,
-	height    = 1,
-	onewindow = false,
-	init      = function(icon, window)
-		window:GetParent():Close()
-		window:Remove()
-		GUIOpen()
-	end
+UIRegisterGUI("new", {
+	open = function(trychoose_mdl) return GUIOpen(nil, trychoose_mdl) end,
+	close = function()
+		local gui = GUIPanel()
+		if gui and gui:IsVisible() then
+			gui:Hide()
+			return true
+		end
+	end,
 })

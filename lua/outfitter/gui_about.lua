@@ -196,7 +196,7 @@ function PANEL:GenDesc()
 	local lbl_desc = vgui.Create('DLabel', self)
 	local amt = #file.Find("cache/workshop/*.*", 'MOD')
 
-	local txt = ("Workshop cache: %d addons!"):format(amt)
+	local txt = L("outfitter_wscache", amt)
 	lbl_desc:SetText(txt)
 	lbl_desc:DockMargin(4, 4, 4, 4)
 	lbl_desc:SetFont "BudgetLabel"

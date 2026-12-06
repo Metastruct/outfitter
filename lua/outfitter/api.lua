@@ -137,12 +137,12 @@ function api.describe_outfit_error(ply)
 
     if data then
         if api.is_blocked(data.mdl) then
-            return "Hidden by your outfit blocklist", data
+            return L"outfitter_err_blocklisted", data
         end
         if ply.enforce_model == data.mdl then
             return nil
         end
-        return "Unknown error", data
+        return L"outfitter_err_unknown", data
     end
 
     return nil
@@ -210,8 +210,8 @@ if CLIENT then
         MenuOpen = function(self, option, ent, tr)
             if not IsValid(ent) then return end
             local submenu = option:AddSubMenu()
-            submenu:AddOption("Open Outfitter", function()
-                GUIOpen()
+            submenu:AddOption("#outfitter_openof", function()
+                UIOpenGUI()
             end):SetImage("icon16/application_view_list.png")
             local mdl, download_path = ent:OutfitInfo()
 
@@ -221,31 +221,31 @@ if CLIENT then
                     local reason, last
                     if ent.outfitter_last_error then
                         last = ent.outfitter_last_error
-                        reason = ExplainErrorCode(last.error, last.download_path) or last.error or "Unknown error"
+                        reason = ExplainErrorCode(last.error, last.download_path) or last.error or L"outfitter_err_unknown"
                     elseif api.is_blocked(netdata.mdl) then
-                        reason = "Hidden by your outfit blocklist"
+                        reason = L"outfitter_err_blocklisted"
                     else
-                        reason = "Unknown error"
+                        reason = L"outfitter_err_unknown"
                     end
 
                     submenu:AddOption(reason, function() end):SetImage("icon16/exclamation.png")
 
                     if api.is_blocked(netdata.mdl) then
-                        submenu:AddOption("Unblock Outfit", function()
+                        submenu:AddOption("#outfitter_unblockoutfit", function()
                             api.unblock(netdata.mdl)
                         end):SetImage("icon16/status_online.png")
                     end
 
-                    submenu:AddOption("Temporarily Unblock & Retry", function()
+                    submenu:AddOption("#outfitter_tempunblock", function()
                         api.retry_outfit(ent)
                     end):SetImage("icon16/arrow_refresh.png")
 
-                    submenu:AddOption("Copy model path", function()
+                    submenu:AddOption("#outfitter_copymodelpath", function()
                         SetClipboardText(netdata.mdl)
                     end):SetImage("icon16/page_white_copy.png")
 
                     if netdata.download_path and tonumber(netdata.download_path) then
-                        submenu:AddOption("Open Outfit Workshop Page", function()
+                        submenu:AddOption("#outfitter_openofwspage", function()
                             gui.OpenURL("https://steamcommunity.com/workshop/filedetails/?id=" .. netdata.download_path)
                         end):SetImage("icon16/picture.png")
                     end
@@ -255,28 +255,28 @@ if CLIENT then
 
             if mdl then
                 if api.is_blocked(mdl) then
-                    submenu:AddOption("Unblock Outfit", function()
+                    submenu:AddOption("#outfitter_unblockoutfit", function()
                         api.unblock(mdl)
                     end):SetImage("icon16/status_online.png")
                 else
-                    submenu:AddOption("Block Outfit", function()
+                    submenu:AddOption("#outfitter_blockof", function()
                         api.block(mdl)
                     end):SetImage("icon16/status_offline.png")
                 end
                 local failed = ent.outfitter_last_error
                     or (download_path and _load_info_history[download_path] and _load_info_history[download_path].state == "error")
                 if failed then
-                    submenu:AddOption("Temporarily Unblock & Retry", function()
+                    submenu:AddOption("#outfitter_tempunblock", function()
                         api.retry_outfit(ent)
                     end):SetImage("icon16/arrow_refresh.png")
                 end
-                submenu:AddOption("Copy model path", function()
+                submenu:AddOption("#outfitter_copymodelpath", function()
                     SetClipboardText(mdl)
                 end):SetImage("icon16/page_white_copy.png")
             end
 
             if download_path and tonumber(download_path) then
-                submenu:AddOption("Open Outfit Workshop Page", function()
+                submenu:AddOption("#outfitter_openofwspage", function()
                     gui.OpenURL("https://steamcommunity.com/workshop/filedetails/?id=" .. download_path)
                 end):SetImage("icon16/picture.png")
             end
@@ -284,20 +284,20 @@ if CLIENT then
             local developer = GetConVar("developer")
             local me = LocalPlayer()
             if IsValid(me) and me:IsAdmin() and developer and developer:GetBool() then
-                local debugmenu = submenu:AddSubMenu("Debug", function() end, "icon16/wrench.png")
-                debugmenu:AddOption("Copy my outfit to this bot", function()
+                local debugmenu = submenu:AddSubMenu("#debug", function() end, "icon16/wrench.png")
+                debugmenu:AddOption("#outfitter_dbg_copytobot", function()
                     local ok, err = SendDebugOutfitToBot(ent)
                     if not ok then
                         chat.AddText("[Outfitter] " .. tostring(err or "failed"))
                     end
                 end)
-                debugmenu:AddOption("Clear this bot's outfit", function()
+                debugmenu:AddOption("#outfitter_dbg_clearbot", function()
                     local ok, err = SendDebugClearOutfit(ent)
                     if not ok then
                         chat.AddText("[Outfitter] " .. tostring(err or "failed"))
                     end
                 end)
-                debugmenu:AddOption("Dump outfit info", function()
+                debugmenu:AddOption("#outfitter_dbg_dump", function()
                     local mdl, download_path, skin, bodygroups, dependency_manifest = ent:OutfitInfo()
                     PrintTable({
                         mdl = mdl,
@@ -311,7 +311,7 @@ if CLIENT then
         end,
 
         Action = function(self, ent)
-            GUIOpen()
+            UIOpenGUI()
         end
     })
 end

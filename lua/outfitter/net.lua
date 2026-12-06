@@ -8,6 +8,20 @@ _M.NTag = NTag
 
 hook.Add("NetData", Tag, function(...) return NetData(...) end)
 
+-- Payloads this client sent for itself recently. When they echo back from the server
+-- they must not override a newer local choice, since several can be in transit at once.
+local sent_recently = {}
+local SENT_TTL = 30
+
+local function MarkSent(encoded)
+	sent_recently[encoded or ""] = RealTime()
+end
+
+local function WasSentRecently(encoded)
+	local t = sent_recently[encoded or ""]
+	return t and RealTime() - t < SENT_TTL
+end
+
 function SHNetworkOutfit(pl, mdl, download_info, dependency_manifest)
 	--assert(not download_info or tonumber(download_info),('NetworkOutfit INVALID: mdl=%q download_info=%q'):format(tostring(mdl),tostring(download_info)))
 
@@ -20,6 +34,10 @@ function SHNetworkOutfit(pl, mdl, download_info, dependency_manifest)
 	local encoded, err = mdl and EncodeOutfitterPayload(mdl, download_info, dependency_manifest)
 	dbg("NetworkOutfit", pl, mdl, download_info, DependencyManifestID(dependency_manifest), ('%q'):format(tostring(encoded)), err)
 	if not encoded then encoded = nil end
+
+	if CLIENT and pl == LocalPlayer() then
+		MarkSent(encoded)
+	end
 
 	pl:SetNetData(NTag, encoded)
 end
@@ -48,6 +66,35 @@ function NetData(plid, k, val)
 	end
 
 	OnPlayerVisible(pl, net.IsPlayerVarsBurst())
+end
+
+local outfitter_dbg_test_noserver = CLIENT and CreateClientConVar("outfitter_dbg_test_noserver", "0", true, false,
+	"1 = ignore outfits the server networks for you (the old behaviour): other players see them, but you keep wearing your own. " ..
+	"0 = wear them yourself too, unless an OutfitterFromServer hook returns false.")
+
+-- The server (or an addon on it) changed the outfit networked for the local player.
+-- Our own outfit is normally chosen client-side, so only adopt what we did not send.
+local function OnServerSetMyOutfit(me, new, mdl, download_info, dependency_manifest)
+	if WasSentRecently(new) then
+		dbgn(2, "OnPlayerVisible", "LocalPlayer", "own outfit echoed back")
+		return
+	end
+
+	local cur_mdl, cur_download_info = me:OutfitInfo()
+	if cur_mdl == mdl and tostring(cur_download_info) == tostring(download_info) then return end
+
+	if outfitter_dbg_test_noserver:GetBool() then
+		dbg("OnPlayerVisible", "SKIP", "LocalPlayer", "outfitter_dbg_test_noserver")
+		return
+	end
+
+	if hook.Run("OutfitterFromServer", me, mdl, download_info, dependency_manifest) == false then
+		dbg("OnPlayerVisible", "SKIP", "LocalPlayer", "OutfitterFromServer hook")
+		return
+	end
+
+	dbg("OnPlayerVisible", "LocalPlayer", "wearing outfit set by server:", mdl or "unset", download_info)
+	OnChangeOutfit(me, mdl, download_info, nil, nil, dependency_manifest)
 end
 
 -- Repeatedly called on all visible players and sometimes invisible players due to dormant player state updates
@@ -111,8 +158,7 @@ function OnPlayerVisible(pl, initial_sendings)
 	dbgn(2, "OnPlayerVisible", pl == me and "SKIP" or pl, mdl or "UNSET?", download_info)
 
 	if pl == me then
-		dbg("OnPlayerVisible", "SKIP", "LocalPlayer")
-		return
+		return OnServerSetMyOutfit(me, new, mdl, download_info, dependency_manifest)
 	end
 
 	OnChangeOutfit(pl, mdl, download_info, nil, nil, dependency_manifest)

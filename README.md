@@ -24,6 +24,21 @@ You can test the addon on [Meta Construct](http://metastruct.github.io) servers.
 
 ![how to use](http://i.imgur.com/BCuhbp1.png "outfitter opens from context menu")
 
+Right-click a model in the model list (both the new and the legacy window) to see and copy its
+exact path, the Workshop ID and model details: textures (missing ones marked), texture folders,
+skins, bodygroups, bones, attachments, animations, face flexes, file size and internal name.
+"Copy all details" puts everything on the clipboard for bug reports. This works before the model
+is mounted, too, by reading it straight from the downloaded addon.
+
+Models in the addon that can't be worn (hands, weapon and prop models, animation files, or models
+failing a check) are listed under the usable ones, greyed out in red, up to 30 of them. Hover or
+right-click one to see why it was rejected.
+
+The Workshop browser hides items over your `outfitter_maxsize`. If you have raised it above the
+default 70 MB, items over 70 MB get an orange size badge and a warning in their quick view: most
+players keep the default limit and won't download (or see) those outfits. The settings tab shows the
+default under the download size slider.
+
 ### Screenshots
 
 ![](http://i.imgur.com/hFsWKi4.png)
@@ -72,12 +87,14 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_unsafe` | `0` | Remove some outfit checks (not saved, for self only) |
 | `outfitter_friendsonly` | `0` | Block outfits from non-friends |
 | `outfitter_failsafe` | `0` | Ticked automatically if crash detected after applying outfit |
-| `outfitter_maxsize` | `60` | Max download size (MB) for an outfit + selected dependencies |
+| `outfitter_maxsize` | `70` | Max download size (MB) for an outfit + selected dependencies |
 | `outfitter_gui_focusdim` | `0` | Dim GUI when mouse leaves the window |
+| `outfitter_gui_legacy` | `0` | Open the old Outfitter window instead of the new one (also in both GUIs' settings) |
 | `outfitter_player_menu` | `1` | Show a menu item on each player to open their outfit workshop page |
 | `outfitter_disable_decompress_helper` | `1` | Disable external decompression helper |
 | `outfitter_dbg` | `0` | Print debug info to console |
 | `outfitter_dbg_tosv` | `0` | Send debug messages to server console |
+| `outfitter_dbg_test_noserver` | `0` | `1` = ignore outfits the server networks for you (old behaviour, see [Outfits set by the server](#outfits-set-by-the-server)) |
 
 ### Server
 
@@ -93,7 +110,7 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | Command | Description |
 |---------|-------------|
 | `outfitter` / `outfitter_cmd` | Chat-style command: `!outfitter <id/url>`, `apply`, `cancel`, etc. |
-| `outfitter_open` | Open the outfit selection GUI |
+| `outfitter_open` | Open the outfit selection GUI (`outfitter_gui_legacy` picks which one) |
 | `outfitter_about` | Open about/credits dialog |
 | `outfitter_blacklist_clear` | Clear the crash blacklist |
 | `outfitter_blacklist_dump` | Dump the crash blacklist |
@@ -102,6 +119,28 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_skin_set` | Set skin number |
 | `outfitter_camera_toggle` | Toggle thirdperson camera |
 | `outfitter_testmode` | (Admin) Spawn bots with test outfits |
+
+### Outfits set by the server
+
+Your own outfit is normally chosen on your client and networked to everyone else. If the server
+(or an addon on it) networks a different outfit for you, for example with
+`outfitter.SHNetworkOutfit(ply, mdl, wsid)`, your client now wears it too and the GUI shows it.
+Before, only other players saw it and you kept your own.
+
+Echoes of outfits your client sent in the last 30 seconds are ignored, so several outfits in
+transit at once can't override a newer local choice.
+
+To keep the old behaviour:
+
+ - set `outfitter_dbg_test_noserver 1` on the client, or
+ - return `false` from the client-side `OutfitterFromServer` hook:
+
+```lua
+-- ply is LocalPlayer(); mdl/download_info are nil when the server clears the outfit
+hook.Add("OutfitterFromServer", "my_addon", function(ply, mdl, download_info, dependency_manifest)
+	return false -- keep the outfit chosen on this client
+end)
+```
 
 ### Questions / Support / Troubleshooting
 

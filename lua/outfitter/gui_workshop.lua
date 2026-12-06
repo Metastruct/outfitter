@@ -41,6 +41,8 @@ local COLOR_WEAR_HOVER = Color(126, 186, 38)
 local COLOR_LABEL = Color(115, 118, 123)
 local COLOR_BODY = Color(173, 178, 183)
 local COLOR_ERROR = Color(235, 90, 80)
+local COLOR_WARN = Color(240, 140, 40)
+local COLOR_WARN_TEXT = Color(30, 20, 10)
 local COLOR_CARD_TOP = Color(46, 49, 54)
 local COLOR_CARD_BOTTOM = Color(36, 38, 43)
 local COLOR_CARD_HOVER_TOP = Color(62, 66, 73)
@@ -66,6 +68,7 @@ surface.CreateFont(FONT_BADGE, { font = "Roboto", size = 14, weight = 400, exten
 
 local matGradient = Material("gui/gradient_down")
 local matGradientUp = Material("gui/gradient_up")
+local matWarn = Material("icon16/error.png")
 
 local function PaintGradient(x, y, w, h, top, bottom)
 	surface.SetDrawColor(bottom)
@@ -114,6 +117,20 @@ local function IsResultAllowed(info)
 
 	local maxsize = OutfitMaxSize()
 	return maxsize <= 0.1 or (info.size or 0) <= maxsize
+end
+
+-- Players who never touched outfitter_maxsize won't download anything bigger than this
+local function DefaultMaxSize()
+	return OutfitDefaultMaxSize()
+end
+
+local function OverDefaultMaxSize(size)
+	local def = DefaultMaxSize()
+	return def > 0.1 and (size or 0) > def
+end
+
+local function OverDefaultText()
+	return language.GetPhrase("outfitter_ws_overdefault"):format(NiceLimitSize(DefaultMaxSize()))
 end
 
 local function Ellipsize(text, font, maxw)
@@ -225,7 +242,8 @@ function CARD:SetInfo(info)
 	self.info = info
 	self.icon:SetFileInfo(info)
 	self.stars = StarCount(info)
-	self:SetTooltip(info.title or "")
+	self.oversize = OverDefaultMaxSize(info.size)
+	self:SetTooltip((info.title or ""):Trim() .. (self.oversize and "\n" .. OverDefaultText() or ""))
 
 	local total = info.total or 0
 	local parts = {}
@@ -269,6 +287,20 @@ function CARD:Paint(w, h)
 end
 
 function CARD:PaintOver(w, h)
+	if self.oversize then
+		-- always visible: most players won't see this outfit
+		surface.SetFont(FONT_BADGE)
+		local text = NiceSizeMB(self.info.size or 0)
+		local tw, th = surface.GetTextSize(text)
+		local bw, bh = tw + 16 + 18, th + 8
+		local x = w - bw - 6
+		draw.RoundedBox(2, x, 6, bw, bh, COLOR_WARN)
+		surface.SetDrawColor(255, 255, 255)
+		surface.SetMaterial(matWarn)
+		surface.DrawTexturedRect(x + 6, 6 + (bh - 16) / 2, 16, 16)
+		draw.SimpleText(text, FONT_BADGE, x + 26, 10, COLOR_WARN_TEXT)
+	end
+
 	if not self.badge or not self:IsHovered() then return end
 
 	surface.SetFont(FONT_BADGE)
@@ -519,10 +551,25 @@ function QUICK:Init()
 	stats.Paint = function(_, w, h)
 		surface.SetDrawColor(COLOR_DIALOG_STATS)
 		surface.DrawRect(0, 0, w, h)
-		for i, row in ipairs(self.stat_rows or {}) do
-			local y = 8 + (i - 1) * 21
+		-- value column fits the widest (translated) label
+		surface.SetFont(FONT_TEXT)
+		local col = 100
+		for _, row in ipairs(self.stat_rows or {}) do
+			col = math.max(col, 12 + surface.GetTextSize(row[1]) + 12)
+		end
+		local y = 8
+		for _, row in ipairs(self.stat_rows or {}) do
 			draw.SimpleText(row[1], FONT_TEXT, 12, y, COLOR_LABEL)
-			draw.SimpleText(row[2], FONT_TEXT, 100, y, COLOR_BODY)
+			local tw = draw.SimpleText(row[2], FONT_TEXT, col, y, row[3] or COLOR_BODY)
+			if row[3] then
+				surface.SetDrawColor(255, 255, 255)
+				surface.SetMaterial(matWarn)
+				surface.DrawTexturedRect(col + tw + 6, y, 16, 16)
+			end
+			y = y + 21
+		end
+		if self.stat_warning then
+			draw.SimpleText(Ellipsize(self.stat_warning, FONT_TEXT, w - 24), FONT_TEXT, 12, y, COLOR_WARN)
 		end
 	end
 
@@ -585,8 +632,11 @@ function QUICK:SetInfo(info)
 	self.stat_rows = {
 		{ language.GetPhrase("outfitter_ws_posted"), os.date("%d %b %Y", info.created or 0) },
 		{ language.GetPhrase("outfitter_ws_updated"), os.date("%d %b %Y", info.updated or 0) },
-		{ language.GetPhrase("outfitter_ws_filesize"), string.NiceSize(info.size or 0) },
+		{ language.GetPhrase("outfitter_ws_filesize"), string.NiceSize(info.size or 0), OverDefaultMaxSize(info.size) and COLOR_WARN },
 	}
+	self.stat_warning = OverDefaultMaxSize(info.size) and OverDefaultText() or nil
+	self.stats:SetTooltip(self.stat_warning or false)
+	self.stats:SetTall(78 + (self.stat_warning and 21 or 0))
 
 	self.tags:Clear()
 	local has_tags = false
@@ -666,9 +716,13 @@ function QUICK:ShowDependencies(graph, err)
 	local maxsize = OutfitMaxSize()
 	local oversize = maxsize > 0.1 and total > maxsize
 	if oversize then
-		text = text .. "\n" .. language.GetPhrase("outfitter_ws_depsoversize"):format(string.NiceSize(maxsize))
+		text = text .. "\n" .. language.GetPhrase("outfitter_ws_depsoversize"):format(NiceLimitSize(maxsize))
 	end
-	self.deps_status:SetTextColor(oversize and COLOR_ERROR or COLOR_BODY)
+	local overdefault = not oversize and OverDefaultMaxSize(total)
+	if overdefault then
+		text = text .. "\n" .. OverDefaultText()
+	end
+	self.deps_status:SetTextColor(oversize and COLOR_ERROR or overdefault and COLOR_WARN or COLOR_BODY)
 	self.deps_status:SetText(text)
 end
 
@@ -1104,7 +1158,7 @@ end
 function PANEL:OnClose()
 	self:CloseQuickView()
 	if self.returntoui then
-		GUIOpen()
+		UIOpenGUI()
 	end
 end
 

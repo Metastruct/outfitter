@@ -211,7 +211,10 @@ function ChangeOutfitThreadWorker(pl, hash)
 			if istable(fileinfo) and IsAddonNSFWBlocked(fileinfo, download_info) then
 				dbg("ChangeOutfit", download_info, "NSFW blocked on re-mount")
 				_load_info_history[download_info] = {state = "error", error = "blocked title", mdl = mdl, time = SysTime()}
-				pl.outfitter_last_error = {error = "blocked title", download_path = download_info, mdl = mdl, time = SysTime()}
+				if IsValid(pl) then
+					pl.outfitter_last_error = {error = "blocked title", download_path = download_info, mdl = mdl, time = SysTime()}
+					coUIBlockedMsg(pl, download_info)
+				end
 				return false, "blocked title"
 			end
 			-- The model may have been mounted before its required items.
@@ -259,11 +262,16 @@ function ChangeOutfitThreadWorker(pl, hash)
 		dbg("DoChangeOutfit", "NeedWS failed", err, "continuing...", pl, mdl, download_info)
 		if err == 'oversize' then
 			coUIOversizeMsg(pl, download_info)
+		elseif err == 'blocked title' then
+			coUIBlockedMsg(pl, download_info)
 		end
 		if download_info then
 			_load_info_history[download_info] = {state = "error", error = err or "unknown", mdl = mdl, time = SysTime()}
 		end
-		pl.outfitter_last_error = {error = err or "unknown", download_path = download_info, mdl = mdl, time = SysTime()}
+		-- the player may have left while the assets were being fetched
+		if IsValid(pl) then
+			pl.outfitter_last_error = {error = err or "unknown", download_path = download_info, mdl = mdl, time = SysTime()}
+		end
 	end
 
 	local ok, err = co.wait_player(pl) -- so check for player validity

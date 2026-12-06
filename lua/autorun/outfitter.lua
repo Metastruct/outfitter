@@ -38,8 +38,6 @@ TODO
 	Create local NTagVisState ='of_s', LocalPlayer():SetNetData(NTagVisState, bitmap string of which EntIndex() has outfit visible ) . Update every 5 seconds.
 	Clone outfit if sv_allowcslua or player allows cloning.
 	
-	Fix autowear not showing up in GUI
-
 
 	BodyGroups testing 	471628201
 	NSFW test crashes: 2806932615 (huge addon, crashes outside outfitter?)
@@ -99,7 +97,7 @@ local function requireSH(name)
 		hook.Add("Initialize",Tag..'fail',function()
 
 			timer.Simple(1,function()
-				chat.AddText(Color(200,50,10,255),"OUTFITTER LOADING FAILED:",Color(255,255,255,255),err)
+				chat.AddText(Color(200,50,10,255),language.GetPhrase("outfitter_loadingfailed") .. " ",Color(255,255,255,255),tostring(err))
 			end)
 
 		end)
@@ -226,6 +224,7 @@ inc 'gui_ofworkshopicon'	'cl'
 inc 'gui_workshop'	'cl'
 inc 'gui_bodygroups'		'cl'
 inc 'gui'		'cl'
+inc 'gui_legacy'	'cl'
 
 inc 'net'		'sh'
 
