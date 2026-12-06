@@ -429,6 +429,61 @@ function PANEL:CreateOutfitPage(page)
 	mdlhist:Dock(FILL)
 	mdlhist:SetOverlap(-4)
 
+	-- wear on join: what is saved, and saving, re-wearing and forgetting it, in one strip
+	local autowear = page:Add('DPanel')
+	self.pnl_autowear = autowear
+	autowear:Dock(BOTTOM)
+	autowear:DockMargin(0, 6, 0, 0)
+	autowear:DockPadding(6, 4, 4, 4)
+	autowear:SetTall(32)
+
+	local aw_icon = autowear:Add('DImage')
+	aw_icon:Dock(LEFT)
+	aw_icon:DockMargin(0, 4, 6, 4)
+	aw_icon:SetWide(16)
+	aw_icon:SetImage('icon16/arrow_refresh.png')
+
+	local aw_forget = autowear:Add('DButton')
+	self.btn_autowear_forget = aw_forget
+	aw_forget:Dock(RIGHT)
+	aw_forget:DockMargin(4, 0, 0, 0)
+	aw_forget:SetWide(24)
+	aw_forget:SetText("")
+	aw_forget:SetImage('icon16/cross.png')
+	aw_forget:SetTooltip("#outfitter_autowear_cleartip")
+	aw_forget.DoClick = function()
+		ClearAutowear()
+		self:RefreshStatus()
+	end
+
+	local aw_wear = autowear:Add('DButton')
+	self.btn_loadsaved = aw_wear
+	aw_wear:Dock(RIGHT)
+	aw_wear:DockMargin(4, 0, 0, 0)
+	aw_wear:SetWide(110)
+	aw_wear:SetText("#outfitter_autowear_wear")
+	aw_wear:SetImage('icon16/user_go.png')
+	aw_wear.DoClick = function()
+		co(coDoAutowear)
+	end
+
+	local aw_save = autowear:Add('DButton')
+	self.btn_autowear_save = aw_save
+	aw_save:Dock(RIGHT)
+	aw_save:SetWide(140)
+	aw_save:SetText("#outfitter_autowear_save")
+	aw_save:SetTooltip("#outfitter_autoweartip")
+	aw_save:SetImage('icon16/disk.png')
+	aw_save.DoClick = function()
+		SetAutowear()
+		self:RefreshStatus()
+	end
+
+	local aw_label = autowear:Add('DLabel')
+	self.lbl_autowear = aw_label
+	aw_label:Dock(FILL)
+	aw_label:SetDark(true)
+
 	local actions = page:Add('EditablePanel')
 	actions:Dock(BOTTOM)
 	actions:DockMargin(0, 4, 0, 0)
@@ -455,33 +510,6 @@ function PANEL:CreateOutfitPage(page)
 	thirdperson:SizeToContents()
 	thirdperson.OnChange = function(_, value)
 		ToggleThirdperson(value and true or false)
-	end
-
-	local autowear = actions:Add('DCheckBoxLabel')
-	self.chk_autowear = autowear
-	autowear:Dock(LEFT)
-	autowear:DockMargin(12, 6, 0, 6)
-	autowear:SetText("#outfitter_wearonjoin")
-	autowear:SetTooltip("#outfitter_autoweartip")
-	autowear:SetDark(true)
-	autowear:SizeToContents()
-	autowear.OnChange = function(_, value)
-		if value then
-			SetAutowear()
-		else
-			ClearAutowear()
-		end
-		self:RefreshStatus()
-	end
-
-	local load_saved = actions:Add('DButton')
-	self.btn_loadsaved = load_saved
-	load_saved:Dock(RIGHT)
-	load_saved:SetWide(130)
-	load_saved:SetText("#outfitter_loadsaved")
-	load_saved:SetImage('icon16/transmit_go.png')
-	load_saved.DoClick = function()
-		co(coDoAutowear)
 	end
 
 	local hint = page:Add('DLabel')
@@ -804,10 +832,17 @@ function PANEL:RefreshStatus()
 
 	local saved = GetAutowear()
 	local saved_current = saved and current and saved.mdl == current.mdl and tostring(saved.wsid) == tostring(current.download_path)
-	self.chk_autowear:SetChecked(saved_current and true or false)
-	self.chk_autowear:SetEnabled((current or saved_current) and true or false)
+	if saved then
+		self.lbl_autowear:SetText(L("outfitter_autowear_saved", MDLToUI(saved.mdl)))
+		self.lbl_autowear:SetTooltip(tostring(saved.mdl) .. "\n" .. tostring(saved.wsid))
+	else
+		self.lbl_autowear:SetText("#outfitter_autowear_off")
+		self.lbl_autowear:SetTooltip("#outfitter_loadsavednone")
+	end
+	self.btn_autowear_save:SetEnabled((current and not saved_current) and true or false)
 	self.btn_loadsaved:SetEnabled((saved and not saved_current) and true or false)
 	self.btn_loadsaved:SetTooltip(saved and L("outfitter_loadsavedtip", MDLToUI(saved.mdl)) or L"outfitter_loadsavednone")
+	self.btn_autowear_forget:SetEnabled(saved and true or false)
 end
 
 gui_readytosend = false
