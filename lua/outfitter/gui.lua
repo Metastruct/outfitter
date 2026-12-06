@@ -645,6 +645,7 @@ function PANEL:CreateSettingsPage(page)
 
 	local downloads = Form("#outfitter_set_downloads", true)
 	Slider(downloads, "#outfitter_maxdlsize", Tag .. "_maxsize", 256, "#outfitter_maxdlsizetip")
+	downloads:Help(OutfitDefaultMaxSizeText())
 	Check(downloads, "#outfitter_allow_wsdeps", Tag .. "_allow_dependencies", "#outfitter_allow_wsdepstip")
 	Slider(downloads, "#outfitter_dldistance", Tag .. "_distance", 5000, "#outfitter_dldistancetip")
 

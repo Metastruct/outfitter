@@ -36,7 +36,8 @@ right-click one to see why it was rejected.
 
 The Workshop browser hides items over your `outfitter_maxsize`. If you have raised it above the
 default 70 MB, items over 70 MB get an orange size badge and a warning in their quick view: most
-players keep the default limit and won't download (or see) those outfits.
+players keep the default limit and won't download (or see) those outfits. The settings tab shows the
+default under the download size slider.
 
 ### Screenshots
 

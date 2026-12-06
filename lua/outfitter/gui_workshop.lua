@@ -121,7 +121,7 @@ end
 
 -- Players who never touched outfitter_maxsize won't download anything bigger than this
 local function DefaultMaxSize()
-	return (tonumber(outfitter_maxsize:GetDefault()) or 0) * 1000 * 1000
+	return OutfitDefaultMaxSize()
 end
 
 local function OverDefaultMaxSize(size)

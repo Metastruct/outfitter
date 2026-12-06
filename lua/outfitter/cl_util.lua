@@ -248,6 +248,15 @@ do
 	function OutfitMaxSize()
 		return outfitter_maxsize:GetFloat() * 1000 * 1000
 	end
+
+	-- what players who never changed outfitter_maxsize download at most
+	function OutfitDefaultMaxSize()
+		return (tonumber(outfitter_maxsize:GetDefault()) or 0) * 1000 * 1000
+	end
+
+	function OutfitDefaultMaxSizeText()
+		return L("outfitter_maxdlsizedefault", string.NiceSize(OutfitDefaultMaxSize()))
+	end
 end
 
 --TODO

@@ -646,6 +646,12 @@ function PANEL:Init()
 	slider:SetConVar(Tag .. '_maxsize')
 	local sld_dl = slider
 
+	local hint = AddS("DLabel")
+	hint:SetText(OutfitDefaultMaxSizeText())
+	hint:SetDark(true)
+	hint:SizeToContents()
+	hint:DockMargin(1, 2, 1, 1)
+
 	local check = AddS("DCheckBoxLabel")
 	check:SetConVar(Tag .. "_allow_dependencies")
 	check:SetText("#outfitter_allow_wsdeps")
