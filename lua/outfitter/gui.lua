@@ -415,7 +415,7 @@ function PANEL:CreateOutfitPage(page)
 	clear_history:SetText("#gameui_clearbutton")
 	clear_history:SetImage('icon16/bin.png')
 	clear_history.DoClick = function()
-		GUIClearHistory()
+		UIClearHistory()
 	end
 
 	local history_label = history_header:Add('DLabel')
@@ -442,7 +442,7 @@ function PANEL:CreateOutfitPage(page)
 	send:SetTooltip("#outfitter_broadcastof")
 	send:SetImage('icon16/transmit.png')
 	send.DoClick = function()
-		GUIBroadcastMyOutfit()
+		UIBroadcastMyOutfit()
 	end
 
 	local thirdperson = actions:Add('DCheckBoxLabel')
@@ -841,29 +841,6 @@ function PANEL:WantOutfitMDL(wsid, mdl, title)
 	return worker
 end
 
-function GUIBroadcastMyOutfit()
-	local mdl, wsid = UIBroadcastMyOutfit()
-	if mdl and wsid then
-		co(function()
-			local self = GUIPanel()
-			--if self and self.lbl_chosen:IsValid() then
-			--	self.lbl_chosen:SetText( "Loading info..." )
-			--end
-
-
-
-			local info = co_steamworks_FileInfo(wsid)
-			local title = info.title
-			local self = GUIPanel()
-			--if self and self.lbl_chosen:IsValid() then
-			--	self.lbl_chosen:SetText( title or "" )
-			--end
-			if not title then return end
-			GUIAddHistory(wsid, title, mdl)
-		end)
-	end
-end
-
 local want_n
 local choosing
 function GUIChooseMDL(n)
@@ -909,60 +886,6 @@ hook.Add("OutfitApply", Tag .. '_bge', function(pl, mdl)
 		GUIRebuildBGE()
 	end
 end)
-
-function GUIClearHistory()
-	GUIDelHistory(-1)
-end
-
-local function SAVE(t)
-	local s = json.encode(t)
-	util.SetPData("0", Tag, s)
-end
-
-local function LOAD()
-	local s = util.GetPData("0", Tag, false)
-	if not s or s == "" or s == "nil" then return {} end
-	local t = json.decode(s)
-	return t or {}
-end
-
-local hist
-function GUIAddHistory(wsid, title, mdl)
-	if not title or not mdl or not wsid then return end
-	if not hist then
-		GUIGetHistory()
-	end
-	for k, v in next, hist do
-		local wsid2, mdl2 = v[1], v[2]
-		if tostring(wsid2) == tostring(wsid) and mdl2 == mdl then
-			table.remove(hist, k)
-			break
-		end
-	end
-
-	local t = { wsid, mdl, title }
-	table.insert(hist, t)
-	SAVE(hist)
-
-	GUIRefresh()
-
-	return t
-end
-
-function GUIGetHistory()
-	if not hist then hist = LOAD() end
-	return hist
-end
-
-function GUIDelHistory(n)
-	if n < 0 then table.Empty(hist) end
-	local ret = table.remove(hist, n)
-	SAVE(hist)
-
-	GUIRefresh()
-
-	return ret
-end
 
 function GUICheckTransmit()
 	local gui = GUIPanel()
@@ -1077,7 +1000,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 		end
 	end
 
-	local history = GUIGetHistory()
+	local history = UIGetHistory()
 	self.history_row:SetVisible(#history > 0)
 	self.history_row:GetParent():InvalidateLayout()
 
@@ -1099,9 +1022,9 @@ function PANEL:DoRefresh(trychoose_mdl)
 					gui.OpenURL(("https://steamcommunity.com/workshop/filedetails/?id=%d"):format(wsid))
 				end):SetIcon 'icon16/world.png'
 				m:AddOption("#gameui_delete", function()
-					for n, vv in next, GUIGetHistory() do
+					for n, vv in next, UIGetHistory() do
 						if vv == v then
-							GUIDelHistory(n)
+							UIDelHistory(n)
 							return
 						end
 					end
@@ -1337,31 +1260,10 @@ function GUIOpen(_, trychoose_mdl)
 	return m_vGUIDlg
 end
 
-if NOUI then return end
-concommand.Add(Tag .. '_open', function()
-	GUIOpen()
-end, nil, "Open the outfit selection GUI")
---RunConsoleCommand(Tag..'_open')
-
-
-
-
--- button --
-
-
-
-local icon = "icon64/outfitter.png"
-icon = file.Exists("materials/" .. icon, 'GAME') and icon or "icon64/playermodel.png"
-
-list.Set("DesktopWindows", Tag, {
-	title     = "Outfitter",
-	icon      = icon,
-	width     = 1,
-	height    = 1,
-	onewindow = false,
-	init      = function(icon, window)
-		window:GetParent():Close()
-		window:Remove()
-		GUIOpen()
-	end
+UIRegisterGUI("new", {
+	open = function(trychoose_mdl) return GUIOpen(nil, trychoose_mdl) end,
+	close = function()
+		local gui = GUIPanel()
+		if gui and gui:IsVisible() then gui:Hide() end
+	end,
 })

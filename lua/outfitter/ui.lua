@@ -7,16 +7,90 @@ local GENERIC = "ui/buttonclick.wav"
 
 local NOUI = OUTFITTER_NO_UI
 
--- ui.lua is the headless layer (selection state, commands, chat feedback, autowear).
--- Frontends such as gui.lua define GUIOpen and listen to the OutfitterUIState hook;
--- nothing here may assume a frontend is loaded.
-function UIOpenGUI(...)
-	local open = GUIOpen
-	if open then return open(...) end
+-- ui.lua is the headless layer (selection state, history, commands, chat feedback,
+-- autowear). GUIs register with UIRegisterGUI and refresh on the OutfitterUIState
+-- hook; nothing here may assume a GUI is loaded.
+local outfitter_gui = CreateClientConVar("outfitter_gui", "new", true, false, "Which Outfitter GUI to open: new or legacy")
+
+-- kept on the module so a Lua refresh of ui.lua keeps registered GUIs
+local guis = rawget(_M, 'ui_guis') or {}
+_M.ui_guis = guis
+-- t = { open = function(trychoose_mdl) end, close = function() end }
+function UIRegisterGUI(name, t)
+	guis[name] = t
 end
+
+function UIGetGUI()
+	return guis[outfitter_gui:GetString()] or guis.new
+end
+
+function UIOpenGUI(trychoose_mdl)
+	local gui = UIGetGUI()
+	if gui then return gui.open(trychoose_mdl) end
+end
+
+cvars.AddChangeCallback("outfitter_gui", function()
+	for _, gui in pairs(guis) do
+		if gui.close then gui.close() end
+	end
+end, Tag)
 
 function UIStateChanged()
 	hook.Run("OutfitterUIState")
+end
+
+-- history of outfits sent, shared by all GUIs --
+
+local function SaveHistory(t)
+	util.SetPData("0", Tag, json.encode(t))
+end
+
+local function LoadHistory()
+	local s = util.GetPData("0", Tag, false)
+	if not s or s == "" or s == "nil" then return {} end
+	return json.decode(s) or {}
+end
+
+local history
+function UIGetHistory()
+	if not history then history = LoadHistory() end
+	return history
+end
+
+function UIAddHistory(wsid, title, mdl)
+	if not title or not mdl or not wsid then return end
+	local hist = UIGetHistory()
+	for k, v in next, hist do
+		if tostring(v[1]) == tostring(wsid) and v[2] == mdl then
+			table.remove(hist, k)
+			break
+		end
+	end
+
+	local t = { wsid, mdl, title }
+	table.insert(hist, t)
+	SaveHistory(hist)
+	UIStateChanged()
+
+	return t
+end
+
+function UIDelHistory(n)
+	local hist = UIGetHistory()
+	local ret
+	if n < 0 then
+		table.Empty(hist)
+	else
+		ret = table.remove(hist, n)
+	end
+	SaveHistory(hist)
+	UIStateChanged()
+
+	return ret
+end
+
+function UIClearHistory()
+	UIDelHistory(-1)
 end
 
 function SOUND(s, force)
@@ -533,6 +607,7 @@ function UICancelAll()
 	UIClearSkin()
 	RemoveOutfit()
 	EnforceHands()
+	UIStateChanged()
 end
 
 function UIClearBodyGroupData()
@@ -550,6 +625,14 @@ function UIBroadcastMyOutfit()
 		SOUND "ui/item_robot_arm_pickup.wav"
 	else
 		SOUND "ui/item_robot_arm_drop.wav"
+	end
+	if mdl and tonumber(wsid) then
+		co(function()
+			local info = co_steamworks_FileInfo(wsid)
+			if istable(info) and info.title then
+				UIAddHistory(wsid, info.title, mdl)
+			end
+		end)
 	end
 	return mdl, wsid
 end
@@ -1078,4 +1161,28 @@ function UIWarnDownloadFailures(wsid)
 		chat.AddText(Color(255, 100, 100, 255), "!!! ALERT !!! ", Color(255, 144, 144, 255),
 			L"outfitter_steambugalert")
 	end
+end
+
+-- entry points shared by all GUIs --
+
+if not NOUI then
+	concommand.Add(Tag .. '_open', function()
+		UIOpenGUI()
+	end, nil, "Open the outfit selection GUI (outfitter_gui picks which one)")
+
+	local icon = "icon64/outfitter.png"
+	icon = file.Exists("materials/" .. icon, 'GAME') and icon or "icon64/playermodel.png"
+
+	list.Set("DesktopWindows", Tag, {
+		title     = "Outfitter",
+		icon      = icon,
+		width     = 1,
+		height    = 1,
+		onewindow = false,
+		init      = function(_, window)
+			window:GetParent():Close()
+			window:Remove()
+			UIOpenGUI()
+		end
+	})
 end

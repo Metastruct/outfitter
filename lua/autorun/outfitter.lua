@@ -224,6 +224,7 @@ inc 'gui_ofworkshopicon'	'cl'
 inc 'gui_workshop'	'cl'
 inc 'gui_bodygroups'		'cl'
 inc 'gui'		'cl'
+inc 'gui_legacy'	'cl'
 
 inc 'net'		'sh'
 

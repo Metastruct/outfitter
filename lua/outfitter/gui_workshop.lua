@@ -1104,7 +1104,7 @@ end
 function PANEL:OnClose()
 	self:CloseQuickView()
 	if self.returntoui then
-		GUIOpen()
+		UIOpenGUI()
 	end
 end
 
