@@ -1178,6 +1178,23 @@ function coUIOversizeMsg(pl, wsid)
 	UIMsg(L("outfitter_plyoutfitwarn", IsValid(pl) and pl:Nick() or tostring(pl), szstr, maxsz))
 end
 
+-- once per addon: whose outfit was blocked and which blocklist term / rating did it
+local blocked_msgs = {}
+function coUIBlockedMsg(pl, wsid)
+	wsid = tostring(wsid)
+	if blocked_msgs[wsid] then return end
+	blocked_msgs[wsid] = true
+
+	local fileinfo = co_steamworks_FileInfo(wsid)
+	local reason = istable(fileinfo) and IsAddonNSFWBlocked(fileinfo, wsid)
+	if not reason then
+		reason = ExplainErrorCode("blocked title", wsid)
+	end
+	local title = istable(fileinfo) and isstring(fileinfo.title) and fileinfo.title or wsid
+
+	UIMsg(L("outfitter_blockedmsg", IsValid(pl) and pl:Nick() or tostring(pl), title, reason))
+end
+
 local dependency_failures = {}
 function coUIDependencyFailureMsg(pl, wsid, err, err2)
 	local key = table.concat({ tostring(pl), tostring(wsid), tostring(err), tostring(err2) }, "|")

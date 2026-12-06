@@ -138,6 +138,8 @@ local function cantmount(wsid, reason, ...)
 		dbgn(3, "FetchWS", "downloading", wsid, "failed for reason:", reason, ...)
 
 		local err_msg = ("FetchWS downloading %s failed for reason: %s"):format(tostring(wsid), reason)
+		local why = ...
+		if isstring(why) then err_msg = err_msg .. " (" .. why .. ")" end
 		Msg("[Outfitter] ")
 		print(err_msg)
 
@@ -195,9 +197,10 @@ function coFetchWS(wsid, skip_maxsize)
 	if dat then
 		if dat == true then
 			local fileinfo = co_steamworks_FileInfo(wsid)
-			if istable(fileinfo) and IsAddonNSFWBlocked(fileinfo, wsid) then
+			local why = istable(fileinfo) and IsAddonNSFWBlocked(fileinfo, wsid)
+			if why then
 				dbg("BLOCKED",wsid)
-				return SYNCWS(wsid, dat, cantmount(wsid, "blocked title"))
+				return SYNCWS(wsid, dat, cantmount(wsid, "blocked title", why))
 			end
 			local ret = res[wsid] or true
 			
@@ -287,8 +290,9 @@ function coFetchWS(wsid, skip_maxsize)
 	if not fileinfo or not fileinfo.title then
 		return SYNCWS(wsid, dat, cantmount(wsid, "fileinfo"))
 	end
-	if IsAddonNSFWBlocked(fileinfo, wsid) then
-		return SYNCWS(wsid, dat, cantmount(wsid, "blocked title"))
+	local why = IsAddonNSFWBlocked(fileinfo, wsid)
+	if why then
+		return SYNCWS(wsid, dat, cantmount(wsid, "blocked title", why))
 	end
 
 	if fileinfo.error and fileinfo.error ~= "" then
