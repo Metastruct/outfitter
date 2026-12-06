@@ -961,8 +961,8 @@ function CategorizeBadModelPath(n)
 end
 
 function CheckPHY(gma, phys, path_extless)
-	local data = phys[path_extless .. '.phy']
-	if not data then return end
+	local data = phys[path_extless]
+	if not istable(data) then return true end
 
 	--if phy_size then
 	--	if not IsUnsafe() and phy_size>128*1000 then
