@@ -10,18 +10,18 @@ local NOUI = OUTFITTER_NO_UI
 -- ui.lua is the headless layer (selection state, history, commands, chat feedback,
 -- autowear). GUIs register with UIRegisterGUI and refresh on the OutfitterUIState
 -- hook; nothing here may assume a GUI is loaded.
-local outfitter_gui = CreateClientConVar("outfitter_gui", "new", true, false, "Which Outfitter GUI to open: new or legacy")
+local outfitter_gui_legacy = CreateClientConVar("outfitter_gui_legacy", "0", true, false, "Open the old Outfitter window instead of the new one")
 
 -- kept on the module so a Lua refresh of ui.lua keeps registered GUIs
 local guis = rawget(_M, 'ui_guis') or {}
 _M.ui_guis = guis
--- t = { open = function(trychoose_mdl) end, close = function() end }
+-- t = { open = function(trychoose_mdl) end, close = function() return was_open end }
 function UIRegisterGUI(name, t)
 	guis[name] = t
 end
 
 function UIGetGUI()
-	return guis[outfitter_gui:GetString()] or guis.new
+	return guis[outfitter_gui_legacy:GetBool() and "legacy" or "new"] or guis.new
 end
 
 function UIOpenGUI(trychoose_mdl)
@@ -29,9 +29,14 @@ function UIOpenGUI(trychoose_mdl)
 	if gui then return gui.open(trychoose_mdl) end
 end
 
-cvars.AddChangeCallback("outfitter_gui", function()
+-- switching GUIs closes the open one and opens the newly selected one in its place
+cvars.AddChangeCallback("outfitter_gui_legacy", function()
+	local was_open
 	for _, gui in pairs(guis) do
-		if gui.close then gui.close() end
+		if gui.close and gui.close() then was_open = true end
+	end
+	if was_open then
+		timer.Simple(0, function() UIOpenGUI() end)
 	end
 end, Tag)
 
@@ -1168,7 +1173,7 @@ end
 if not NOUI then
 	concommand.Add(Tag .. '_open', function()
 		UIOpenGUI()
-	end, nil, "Open the outfit selection GUI (outfitter_gui picks which one)")
+	end, nil, "Open the outfit selection GUI (outfitter_gui_legacy picks which one)")
 
 	local icon = "icon64/outfitter.png"
 	icon = file.Exists("materials/" .. icon, 'GAME') and icon or "icon64/playermodel.png"

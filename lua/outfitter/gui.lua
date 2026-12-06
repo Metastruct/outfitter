@@ -612,6 +612,7 @@ function PANEL:CreateSettingsPage(page)
 	Check(general, "#outfitter_guesschands", Tag .. "_hands", "#outfitter_guesschandstip")
 	Check(general, "#outfitter_uisfx", Tag .. "_sounds", "#outfitter_uisfxtip")
 	Check(general, "#outfitter_dimgui", Tag .. "_gui_focusdim", "#outfitter_dimguitip")
+	Check(general, "#outfitter_gui_legacy", Tag .. "_gui_legacy", "#outfitter_gui_legacytip")
 	Check(general, "#outfitter_ofitinfocontext", Tag .. "_info_hud", "#outfitter_ofitinfocontexttip")
 
 	local downloads = Form("#outfitter_set_downloads", true)
@@ -1264,6 +1265,9 @@ UIRegisterGUI("new", {
 	open = function(trychoose_mdl) return GUIOpen(nil, trychoose_mdl) end,
 	close = function()
 		local gui = GUIPanel()
-		if gui and gui:IsVisible() then gui:Hide() end
+		if gui and gui:IsVisible() then
+			gui:Hide()
+			return true
+		end
 	end,
 })

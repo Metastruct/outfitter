@@ -2,7 +2,7 @@ local Tag = 'outfitter'
 local NTag = 'OF'
 
 -- The pre-2026 Outfitter window, kept as an alternative to gui.lua.
--- Select it with: outfitter_gui legacy
+-- Select it with: outfitter_gui_legacy 1
 -- Shares gui.lua's dependency review dialog and CEF check, and ui.lua's state and history.
 
 module(Tag, package.seeall)
@@ -682,6 +682,13 @@ function PANEL:Init()
 
 	check:DockMargin(1, 4, 1, 1)
 	local d_7 = check
+
+	local check = AddS("DCheckBoxLabel")
+	check:SetConVar(Tag .. "_gui_legacy")
+	check:SetText("#outfitter_gui_legacy")
+	check:SetTooltip [[#outfitter_gui_legacytip]]
+	check:SizeToContents()
+	check:DockMargin(1, 4, 1, 1)
 
 	local check = AddS("DCheckBoxLabel")
 	check:SetConVar(Tag .. "_gui_focusdim")
@@ -1445,6 +1452,9 @@ UIRegisterGUI("legacy", {
 	open = function(trychoose_mdl) return LegacyOpen(nil, trychoose_mdl) end,
 	close = function()
 		local gui = LegacyPanel()
-		if gui and gui:IsVisible() then gui:Hide() end
+		if gui and gui:IsVisible() then
+			gui:Hide()
+			return true
+		end
 	end,
 })
