@@ -1,96 +1,5 @@
 --do return end
---[[
- 
-BUGS
-====================
-
-GOING THROUGH WITHOUT REJECT !outfitter 187243854
-
-OUTFITTER REJECTS
-	191146401 -- noattachments
-	164449803 -- hip
-
-
-	[OF ERROR] @  lua/outfitter/cl_util.lua:792: GMAPlayerModels Disagreement C:\Program Files (x86)\Steam\steamapps\workshop\content\4000\2242241647/ena_pm13_2.gma models/player/ena/ch/ena_carm.mdl
-
-	
-	Strict mode?
-
-	(partially fixed) 1367741116 ragdoll lags to hell
-	(partially fixed) OnDeathRagdollCreated Enforce call lags to hell, but without it ragdoll won't get applied force
-
-Worldmodel vanishing
-	is it pac bug or outfitter?
-
-Prevent workshop addon overriding resources to prevent crashes and trolling
-	database list of: player - wsaddon - model, etc
-
-Any prop wear from any game instead of a workshop addon
-
-ent:SnatchModelInstance()
-"hl2mp_ragdoll"
-
-TODO
-====================
-	this player uses http gma, you need to allow this manually (one time request).
-	allow http only for friends
-	allow any http url for friends only
-	
-	Check for spectators and do nothing for "models/player.mdl" 
-	Perfmode only disable downloading, allow enforcing
-	
-	Create local NTagVisState ='of_s', LocalPlayer():SetNetData(NTagVisState, bitmap string of which EntIndex() has outfit visible ) . Update every 5 seconds.
-	Clone outfit if sv_allowcslua or player allows cloning.
-	
-
-	BodyGroups testing 	471628201
-	NSFW test crashes: 2806932615 (huge addon, crashes outside outfitter?)
-	list favorited from workshop (playermodels heuristic?)
-	Add icons to history list
-	PAC part for outfitter
-		Multiple ws addons single outfit?
-			separate workshop mounter thing
-	Hands model from outfits
-
-	Interlock functions so they don't execute at the same time?
-		At least prevent more than 2 downloads at once
-		LZMA decompress in separate step
-
-	Bodygroups
-	skin
-
-	Allow custom skinning from jpg??
-
-	Whitelist mode for competitive servers
-
-	mdl parse further to prevent easy crashing
-
-	[OF ERROR] @lua/outfitter/cl_util.lua:792: GMAPlayerModels Disagreement X:\g\steam\steamapps\workshop\content\4000\2242241647/ena_pm7.gma models/player/ena/ch/ena_carm.mdl
-
-	More sounds / notifications
-		npc/vort/claw_swing1.wav
-
-		npc/scanner/scanner_scan1.wav
-		npc/scanner/scanner_scan2.wav
-
-		common/warning.wav
-		buttons/button2.wav
-		BEP BEP BEP ui/system_message_alert.wav
-
-		ui/buttonclick.wav
-
-		items/suitchargeok1.wav
-
-		items/suitchargeno1.wav
-
-		Great scott
-		vo/trainyard/kl_morewarn01.wav
-	TTT
-		Spectators force localplayer hands
-		TTTFIX may be crashing people
-		PAC may be overriding clientside also, add exp. backoff
-		mdls appear valid but become errors after mapchange. OBBMins on player is invalid. 		
-]]
+-- Open bugs, ideas and test addons: TODO.md in the repository root
 
 local Tag='outfitter'
 
@@ -130,9 +39,6 @@ requireSH 'ubit'
 requireSH 'urlimage'
 
 
---TODO:
- -- !outfitter 187243854
- -- bodygroups
 module(Tag,package.seeall)
 
 _M.this = setmetatable({},{__index = function(self,k) return rawget(_M,k) end,__newindex=_M})
