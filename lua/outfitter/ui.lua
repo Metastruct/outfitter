@@ -529,6 +529,92 @@ function UIAdoptOutfit(wsid, mdl, path, mdls, extramodelinfos, dependency_manife
 	UIStateChanged()
 end
 
+-- model details for the model list context menus --
+
+-- Opens a listed model for inspection: from the game filesystem when mounted, otherwise
+-- straight out of the chosen addon's gma. Returns mdl, size, set of files in the gma.
+local function OpenListedMDL(path)
+	if file.Exists(path, 'GAME') then
+		local ok, mdl = pcall(mdlinspect.Open, path)
+		if ok and mdl then return mdl, file.Size(path, 'GAME') end
+	end
+
+	if not mount_path then return nil, "not downloaded" end
+	local f = file.Open(mount_path, 'rb', 'MOD') or file.Open(mount_path, 'rb', 'GAME')
+	if not f then return nil, "addon file not readable" end
+
+	local gma, err = gmaparse.Parser(f)
+	local ok = gma and gma:ParseHeader()
+	if not ok then
+		f:Close()
+		return nil, tostring(err or (gma and gma:GetError()) or "gma")
+	end
+
+	local files, offset, size = {}, nil, nil
+	while true do
+		local entry = gma:EnumFiles()
+		if not entry then break end
+		files[entry.Name:lower()] = true
+		if entry.Name == path then offset, size = entry.Offset, entry.Size end
+	end
+
+	if not offset or not gma:SeekToFileOffset(offset) then
+		f:Close()
+		return nil, "model not in addon"
+	end
+
+	local mdl, err = mdlinspect.Open(f)
+	if not mdl then
+		f:Close()
+		return nil, tostring(err)
+	end
+	return mdl, size, files
+end
+
+function UIGetModelInfo(path)
+	if not isstring(path) then return nil, "no model" end
+	local mdl, size, gmafiles = OpenListedMDL(path)
+	if not mdl then return nil, size end
+
+	local info = { path = path, size = size }
+	local ok, err = pcall(function()
+		assert(mdl:ParseHeader(), "header")
+		info.name = mdl.name
+		info.version = mdl.version
+		info.bones = mdl.bone_count
+		info.skins = mdl.skinrfamily_count
+		info.bodygroups = mdl.bodypart_count
+		info.attachments = mdl.attachment_count
+		info.sequences = mdl.localseq_count
+		info.flexes = mdl.flexdesc_count
+		info.includes = mdl.includemodel_count
+
+		info.texturedirs = {}
+		for i, dir in ipairs(mdl:TextureDirs()) do
+			info.texturedirs[i] = dir:gsub("\\", "/")
+		end
+		info.textures = {}
+		info.missing = {}
+		for _, t in ipairs(mdl:Textures()) do
+			local name = t[1]
+			local found
+			for _, dir in ipairs(info.texturedirs) do
+				local vmt = ("materials/" .. dir .. name .. ".vmt"):gsub("\\", "/"):gsub("//+", "/"):lower()
+				if (gmafiles and gmafiles[vmt]) or file.Exists(vmt, 'GAME') then
+					found = true
+					break
+				end
+			end
+			info.textures[#info.textures + 1] = name
+			if not found then info.missing[name] = true end
+		end
+	end)
+	mdl:Close()
+
+	if not ok then return nil, tostring(err) end
+	return info
+end
+
 local adopting
 function coUIAdoptCurrentOutfit()
 	local pl = LocalPlayer()

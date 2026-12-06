@@ -905,6 +905,94 @@ function GUIChooseMDL(n)
 	return mdl
 end
 
+-- right-click details for a model list row, shared with gui_legacy.lua --
+
+function GUIModelMenu(dat)
+	local path = dat and dat.Name
+	if not path then return end
+
+	local m = DermaMenu()
+	local summary = { path }
+
+	local function Line(text, icon)
+		summary[#summary + 1] = text
+		local opt = m:AddOption(text, function() SetClipboardText(text) end)
+		opt:SetIcon(icon)
+		return opt
+	end
+
+	m:AddOption(path, function() SetClipboardText(path) end):SetIcon('icon16/page_copy.png')
+	local wsid = UIGetWSID()
+	if wsid then
+		summary[#summary + 1] = "Workshop " .. wsid
+		m:AddOption(L("outfitter_mdlinfo_copywsid", wsid), function() SetClipboardText(tostring(wsid)) end)
+			:SetIcon('icon16/world_link.png')
+	end
+	m:AddSpacer()
+
+	local info, err = UIGetModelInfo(path)
+	if not info then
+		m:AddOption(L("outfitter_mdlinfo_failed", err)):SetIcon('icon16/error.png')
+		m:Open()
+		return m
+	end
+
+	local missing = table.Count(info.missing)
+	local sub, opt = m:AddSubMenu(L("outfitter_mdlinfo_textures", #info.textures, missing))
+	opt:SetIcon(missing > 0 and 'icon16/picture_error.png' or 'icon16/picture.png')
+	summary[#summary + 1] = L("outfitter_mdlinfo_textures", #info.textures, missing)
+	for _, name in ipairs(info.textures) do
+		local text = info.missing[name] and L("outfitter_mdlinfo_missing", name) or name
+		summary[#summary + 1] = "  " .. text
+		sub:AddOption(text, function() SetClipboardText(name) end)
+			:SetIcon(info.missing[name] and 'icon16/error.png' or 'icon16/picture.png')
+	end
+
+	local dirs, dopt = m:AddSubMenu(L("outfitter_mdlinfo_texturedirs", #info.texturedirs))
+	dopt:SetIcon('icon16/folder_picture.png')
+	summary[#summary + 1] = L("outfitter_mdlinfo_texturedirs", #info.texturedirs)
+	for _, dir in ipairs(info.texturedirs) do
+		summary[#summary + 1] = "  materials/" .. dir
+		dirs:AddOption("materials/" .. dir, function() SetClipboardText("materials/" .. dir) end):SetIcon('icon16/folder.png')
+	end
+
+	Line(L("outfitter_mdlinfo_skins", info.skins or 0), 'icon16/palette.png')
+	Line(L("outfitter_mdlinfo_bodygroups", info.bodygroups or 0), 'icon16/group.png')
+	Line(L("outfitter_mdlinfo_bones", info.bones or 0), 'icon16/chart_organisation.png')
+	Line(L("outfitter_mdlinfo_attachments", info.attachments or 0), 'icon16/attach.png')
+	Line(L("outfitter_mdlinfo_sequences", info.sequences or 0), 'icon16/film.png')
+	Line(L("outfitter_mdlinfo_flexes", info.flexes or 0), 'icon16/emoticon_smile.png')
+	if info.size then
+		Line(L("outfitter_mdlinfo_size", string.NiceSize(info.size)), 'icon16/drive.png')
+	end
+	if info.name and info.name ~= "" then
+		Line(L("outfitter_mdlinfo_name", info.name), 'icon16/tag_blue.png')
+	end
+
+	m:AddSpacer()
+	m:AddOption("#outfitter_mdlinfo_copyall", function()
+		SetClipboardText(table.concat(summary, "\n"))
+	end):SetIcon('icon16/page_white_copy.png')
+
+	m:Open()
+	return m
+end
+
+-- Model list rows: remember the entry and open the details menu on right-click
+-- without selecting the row (selecting would wear the model).
+local line_base = baseclass.Get("DListView_Line")
+function GUIModelLine(line, dat)
+	line.outfitter_mdl = dat
+	line.OnMousePressed = function(s, mc)
+		if mc == MOUSE_RIGHT then
+			GUIModelMenu(s.outfitter_mdl)
+			return
+		end
+		return line_base.OnMousePressed(s, mc)
+	end
+	return line
+end
+
 function GUIRebuildBGE()
 	local gui = GUIPanel()
 	if not gui then return end
@@ -1016,7 +1104,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 		if trychoose_mdl and trychoose_mdl == dat.Name then
 			chosen = true
 		end
-		local pnl = self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???")
+		local pnl = GUIModelLine(self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???"), dat)
 
 		if chosen and chosen == true then
 			chosen = pnl
@@ -1031,7 +1119,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 	if extra and extra.discards then
 		for k, dat in next, extra.discards or {} do
 			local name = dat.Name and MDLToUI(dat.Name) or "???"
-			local pnl = self.mdllist:AddLine(language.GetPhrase("outfitter_invalidmodel"):format(name))
+			local pnl = GUIModelLine(self.mdllist:AddLine(language.GetPhrase("outfitter_invalidmodel"):format(name)), dat)
 			pnl:SetTooltip(dat.error_player or dat.error_vvd or "INVALID MODEL")
 		end
 	end

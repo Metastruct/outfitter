@@ -424,7 +424,6 @@ function PANEL:Init()
 			surface.PlaySound "common/warning.wav"
 		end
 	end
-	--TODO : OnRowRightClick
 
 	mdllist.PaintOver = function(b, w, h)
 		if next(mdllist:GetLines()) and not mdllist:GetSelectedLine() then
@@ -1134,7 +1133,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 		if trychoose_mdl and trychoose_mdl == dat.Name then
 			chosen = true
 		end
-		local pnl = self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???")
+		local pnl = GUIModelLine(self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???"), dat)
 
 		if chosen and chosen == true then
 			chosen = pnl
@@ -1148,7 +1147,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 	local extra = UIGetMDLListExtra()
 	if extra and extra.discards then
 		for k, dat in next, extra.discards or {} do
-			local pnl = self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???")
+			local pnl = GUIModelLine(self.mdllist:AddLine(dat.Name and MDLToUI(dat.Name) or "???"), dat)
 			pnl:SetTooltip(dat.error_player or dat.error_vvd or "INVALID MODEL")
 			local Paint = pnl.Paint or function() end
 			pnl.Paint = function(pnl, w, h)

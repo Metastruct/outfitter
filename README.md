@@ -24,6 +24,12 @@ You can test the addon on [Meta Construct](http://metastruct.github.io) servers.
 
 ![how to use](http://i.imgur.com/BCuhbp1.png "outfitter opens from context menu")
 
+Right-click a model in the model list (both the new and the legacy window) to see and copy its
+exact path, the Workshop ID and model details: textures (missing ones marked), texture folders,
+skins, bodygroups, bones, attachments, animations, face flexes, file size and internal name.
+"Copy all details" puts everything on the clipboard for bug reports. This works before the model
+is mounted, too, by reading it straight from the downloaded addon.
+
 ### Screenshots
 
 ![](http://i.imgur.com/hFsWKi4.png)
