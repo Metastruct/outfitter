@@ -564,6 +564,7 @@ local category_reasons = {
 local player_reasons = {
 	nobones = "outfitter_err_nobones",
 	noattachments = "outfitter_err_noattachments",
+	attachments = "outfitter_reject_attachments",
 	physics = "outfitter_reject_physics",
 	["bad model version"] = "outfitter_reject_version",
 	valid = "outfitter_reject_valid",
@@ -608,14 +609,15 @@ end
 
 -- Opens a listed model for inspection: from the game filesystem when mounted, otherwise
 -- straight out of the chosen addon's gma. Returns mdl, size, set of files in the gma.
-local function OpenListedMDL(path)
+local function OpenListedMDL(path, gma_path)
 	if file.Exists(path, 'GAME') then
 		local ok, mdl = pcall(mdlinspect.Open, path)
 		if ok and mdl then return mdl, file.Size(path, 'GAME') end
 	end
 
-	if not mount_path then return nil, "not downloaded" end
-	local f = file.Open(mount_path, 'rb', 'MOD') or file.Open(mount_path, 'rb', 'GAME')
+	gma_path = gma_path or mount_path
+	if not gma_path then return nil, "not downloaded" end
+	local f = file.Open(gma_path, 'rb', 'MOD') or file.Open(gma_path, 'rb', 'GAME')
 	if not f then return nil, "addon file not readable" end
 
 	local gma, err = gmaparse.Parser(f)
@@ -646,9 +648,10 @@ local function OpenListedMDL(path)
 	return mdl, size, files
 end
 
-function UIGetModelInfo(path)
+-- gma_path defaults to the chosen addon
+function UIGetModelInfo(path, gma_path)
 	if not isstring(path) then return nil, "no model" end
-	local mdl, size, gmafiles = OpenListedMDL(path)
+	local mdl, size, gmafiles = OpenListedMDL(path, gma_path)
 	if not mdl then return nil, size end
 
 	local info = { path = path, size = size }
