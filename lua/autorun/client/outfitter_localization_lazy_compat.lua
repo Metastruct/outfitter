@@ -6,7 +6,9 @@
 
 if not CLIENT then return end
 
-local check_key = "outfitter_maintitle"
+-- the last key must be a recently added one, so an outdated mounted gma (old
+-- phrases only) still counts as "not loaded" and newer phrases get hot-loaded
+local check_keys = { "outfitter_maintitle", "outfitter_bigtextures" }
 local fetch_url = "https://raw.githubusercontent.com/Metastruct/outfitter/refs/heads/dev/resource/localization/en/outfitter.properties"
 local cache_path = "outfitter/localization/en/outfitter.properties"
 
@@ -18,9 +20,12 @@ local red = Color(255, 0, 0)
 local white = Color(255, 255, 255)
 
 local function localization_loaded()
-	local p = language.GetPhrase(check_key)
+	for _, key in ipairs(check_keys) do
+		local p = language.GetPhrase(key)
+		if p == nil or p == "" or p == key then return false, key end
+	end
 
-	return p ~= nil and p ~= "" and p ~= check_key
+	return true
 end
 
 local function unescape(value)
@@ -52,6 +57,13 @@ local function apply_properties(content)
 	return adds
 end
 
+local function apply_game_language()
+	local lang = GetConVarString("gmod_language")
+	if lang == "" or lang == "en" then return end
+
+	apply_properties(file.Read("resource/localization/" .. lang .. "/outfitter.properties", "GAME"))
+end
+
 local fetching = false
 
 local function fetch_from_github()
@@ -64,6 +76,7 @@ local function fetch_from_github()
 		local adds = apply_properties(body)
 
 		if adds > 0 then
+			apply_game_language()
 			file.CreateDir("outfitter/localization/en")
 			file.Write(cache_path, body)
 
@@ -80,17 +93,11 @@ local function fetch_from_github()
 	end)
 end
 
-local function apply_game_language()
-	local lang = GetConVarString("gmod_language")
-	if lang == "" or lang == "en" then return end
-
-	apply_properties(file.Read("resource/localization/" .. lang .. "/outfitter.properties", "GAME"))
-end
-
 local function outfitter_localization_lazy_compat()
-	if localization_loaded() then return end
+	local loaded, missing_key = localization_loaded()
+	if loaded then return end
 
-	MsgC(red, "[Outfitter] WARNING: Localization not loaded by the engine (", white, check_key, red, " doesn't resolve), "
+	MsgC(red, "[Outfitter] WARNING: Localization not loaded by the engine (", white, missing_key, red, " doesn't resolve), "
 		.. "hot-loading it manually.\n")
 
 	for _, path in ipairs(local_paths) do
@@ -101,7 +108,7 @@ local function outfitter_localization_lazy_compat()
 				apply_game_language()
 				MsgC(red, "[Outfitter] Localization was not loaded, hot-loaded ")
 				MsgC(white, tostring(adds), red, " phrases from ", white, path, "\n")
-				return
+				if localization_loaded() then return end
 			end
 		end
 	end
@@ -110,9 +117,10 @@ local function outfitter_localization_lazy_compat()
 	if cached then
 		local adds = apply_properties(cached)
 		if adds > 0 then
+			apply_game_language()
 			MsgC(red, "[Outfitter] Localization was not loaded, hot-loaded ")
 			MsgC(white, tostring(adds), red, " phrases from cached copy (", white, cache_path, red, ")\n")
-			return
+			if localization_loaded() then return end
 		end
 	end
 

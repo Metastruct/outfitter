@@ -11,6 +11,31 @@ local _load_info_history = _M._load_info_history
 
 local SAVE = true --TODO: make save after end of debugging
 
+--- Localized phrase for `key` (leading '#' optional), formatted with any extra args.
+--- Use this instead of concatenating "#key" with text: GMod only resolves a
+--- string that is exactly "#key", so "#key" .. x shows the raw key.
+function L(key, ...)
+	key = key:gsub("^#", "")
+	local phrase = language.GetPhrase(key)
+	local n = select('#', ...)
+	if n == 0 then return phrase end
+
+	local args = { ... }
+	for i = 1, n do
+		local v = args[i]
+		args[i] = type(v) == "number" and v or tostring(v)
+	end
+
+	if phrase ~= key then
+		local ok, str = pcall(string.format, phrase, unpack(args, 1, n))
+		if ok then return str end
+	end
+
+	-- missing/broken phrase (e.g. outdated localization files): still show the data
+	for i = 1, n do args[i] = tostring(args[i]) end
+	return phrase .. " " .. table.concat(args, " ", 1, n)
+end
+
 local Player = FindMetaTable "Player"
 
 function TranslateError(err, ...)

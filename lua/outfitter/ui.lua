@@ -54,7 +54,7 @@ function UIMounting(yes)
 		_mounting = true
 		if mounting then return end
 		notification.AddProgress(Tag,
-			"#outfitter_lagwarn")
+			L"outfitter_lagwarn")
 		SOUND(GENERIC)
 	else
 		if not mounting then return end
@@ -63,14 +63,14 @@ function UIMounting(yes)
 
 			notification.Kill(Tag)
 		end)
-		notification.AddProgress(Tag, "#outfitter_mounted")
+		notification.AddProgress(Tag, L"outfitter_mounted")
 		SOUND "garrysmod/content_downloaded.wav"
 	end
 	mounting = yes
 end
 
 function UIFullupdate()
-	notification.AddLegacy("#outfitter_refplystate", NOTIFY_ERROR, 4)
+	notification.AddLegacy(L"outfitter_refplystate", NOTIFY_ERROR, 4)
 	SOUND 'items/cart_explode_trigger.wav'
 end
 
@@ -92,7 +92,7 @@ function SetUIFetching(wsid, is, FR, force)
 		title = true
 		fstatus[wsid] = title
 		if canDlNotify then
-			notification.AddProgress(ID, "#outfitter_downloadingnotif" .. wsid)
+			notification.AddProgress(ID, L("outfitter_downloadingnotif", wsid))
 		end
 		SOUND('ui/hint.wav')
 
@@ -110,7 +110,7 @@ function SetUIFetching(wsid, is, FR, force)
 			if not title2 or title2 ~= title then return end
 			fstatus[wsid] = name
 			if canDlNotify then
-				notification.AddProgress(ID, name .. '#outfitter_downloadbrack')
+				notification.AddProgress(ID, L("outfitter_downloadbrack", name))
 			end
 			--TODO: Timeout?
 		end)
@@ -121,7 +121,7 @@ function SetUIFetching(wsid, is, FR, force)
 		local _title = title
 		title = title ~= true and title or wsid
 		if canDlNotify then
-			notification.AddProgress(ID, title .. " (" .. (FR and tostring(FR) or "#outfitter_finished") .. ")")
+			notification.AddProgress(ID, title .. " (" .. (FR and tostring(FR) or L"outfitter_finished") .. ")")
 		end
 		co(function()
 			co.sleep(FR and 4 or 1.5)
@@ -195,12 +195,12 @@ end
 
 concommand.Add(Tag .. '_cmd', function(_, _, args, line)
 	if not line then
-		chat.AddText("#outfitter_warnoutdatedaddon")
+		chat.AddText(L"outfitter_warnoutdatedaddon")
 		line = args[1]
 	end
 	if line:find "https?:$" then
 		MsgC(Color(255, 155, 111, 255), 'Invalid usage! ', Color(255, 240, 240, 255),
-			'#outfitter_quoteurl')
+			L"outfitter_quoteurl", "\n")
 		return
 	end
 	if args and args[1] then
@@ -222,12 +222,12 @@ end, nil, "Reset outfit to default player model")
 
 concommand.Add(Tag, function(_, _, args, line)
 	if not line then
-		chat.AddText("#outfitter_warnoutdatedaddon")
+		chat.AddText(L"outfitter_warnoutdatedaddon")
 		line = args[1]
 	end
 	if line:find "https?:$" then
 		MsgC(Color(255, 155, 111, 255), 'Invalid usage! ', Color(255, 240, 240, 255),
-			'#outfitter_quoteurl')
+			L"outfitter_quoteurl", "\n")
 		return
 	end
 	if args and args[1] then
@@ -282,7 +282,7 @@ end, nil, "Set skin number for current outfit")
 
 concommand.Add("outfitter_bodygroups_set", function(_, cmd, args, line)
 	if not line then
-		chat.AddText("#outfitter_warnoutdatedaddon")
+		chat.AddText(L"outfitter_warnoutdatedaddon")
 		line = args[1]
 	end
 	if line:Trim() == "" then
@@ -324,6 +324,19 @@ end, nil, "Set bodygroups (e.g. HeadAttachment=0,Backpack=2)")
 
 CWHITE = Color(255, 255, 255, 255)
 CBLACK = Color(0, 0, 0, 0)
+-- Human readable reason strings shared by the outfit choose/autowear paths
+local function DownloadErr(err)
+	return tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr())
+end
+
+local function ModelsErr(err)
+	return err == "nomdls" and L"outfitter_nomodelsfound" or tostring(err)
+end
+
+local function BlockErr(err)
+	return err == "oversize vtf" and L"outfitter_bigtextures" or tostring(err)
+end
+
 local ns = 0
 function UIError(...)
 	dbgn(2, ...)
@@ -347,7 +360,7 @@ end
 
 local ns = 0
 function UIMsg(...)
-	local t = { Color(50, 200, 10), '#outfitter_titlebrack', CWHITE, ... }
+	local t = { Color(50, 200, 10), '[Outfitter] ', CWHITE, ... }
 	local now = RealTime()
 	if ns < now then
 		ns = now + 1
@@ -422,7 +435,7 @@ function coUIReviewDependencies(wsid, dependency_manifest)
 end
 
 function UICancelAll()
-	UIMsg "#outfitter_unsetting"
+	UIMsg(L"outfitter_unsetting")
 
 	mdllist = nil
 	mdllist_extra = nil
@@ -470,16 +483,16 @@ function UIChangeModelToID(n, opengui)
 
 	if not chosen_download_info then
 		if opengui then GUIOpen() end
-		return UIError "#outfitter_typeonly"
+		return UIError(L"outfitter_typeonly")
 	end
 	if not mdllist or #mdllist == 0 then
 		if opengui then GUIOpen() end
-		return UIError "#outfitter_whatmodel"
+		return UIError(L"outfitter_whatmodel")
 	end
 	local mdl = mdllist[n]
 	if not mdl then
 		if opengui then GUIOpen() end
-		return UIError "#outfitter_invalidindex"
+		return UIError(L"outfitter_invalidindex")
 	end
 
 	assert(mount_path, "mount_path missing for " .. tostring(chosen_download_info))
@@ -487,7 +500,7 @@ function UIChangeModelToID(n, opengui)
 
 	if not ok then
 		if opengui then GUIOpen() end
-		return UIError("#outfitter_mountwserror" .. tostring(err))
+		return UIError(L("outfitter_mountwserror", err))
 	end
 
 	assert(mdl.Name)
@@ -518,10 +531,10 @@ hook.Add("OutfitApply", Tag, function(pl, mdl)
 
 		if NOUI then return end
 
-		notification.AddLegacy("#outfitter_changed", NOTIFY_UNDO, 2)
+		notification.AddLegacy(L"outfitter_changed", NOTIFY_UNDO, 2)
 		SOUND(GENERIC)
 		if silent_apply_mdl ~= mdl then
-					   UIMsg "#outfitter_sendoutfit"
+			UIMsg(L"outfitter_sendoutfit")
 		end
 		silent_apply_mdl = nil
 		if opengui then
@@ -564,10 +577,9 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	SetUIFetching(wsid, false, not path and (err and tostring(err) or "FAILED?"))
 
 	if not path then
-			   dbg("UIChoseWorkshop", wsid, "#outfitter_fetchfail", err, err2)
+		dbg("UIChoseWorkshop", wsid, "FetchWS failed:", err, err2)
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_dlfailws" ..
-		wsid .. ": " .. tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr()))
+		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -582,10 +594,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then GUIOpen() end
-					   return UIError("#outfitter_dlfailws" ..
-			wsid ..
-			": " ..
-			tostring(extramodelinfos ~= nil and tostring(extramodelinfos) or GetLastMountErr and GetLastMountErr()))
+			return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -598,17 +607,16 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	if not mdls then
 		dbge("UIChoseWorkshop", wsid, "GMAPlayerModels failed for:", extramodelinfos, err)
 		notification.AddLegacy(
-			   '#outfitter_titlebrack' .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos),
+		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_parsingaddon" ..
-		wsid .. " failed: " .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos))
+		return UIError(L("outfitter_parsingaddon", wsid, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
 	if not ok then
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_oversizeoutfit" .. tostring(err == "oversize vtf" and "Contains too big textures" or err))
+		return UIError(L("outfitter_outfitblocked", BlockErr(err)))
 	end
 
 	if not mdls[1] then
@@ -616,7 +624,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 
 		if opengui then GUIOpen() end
 
-			   UIError("#outfitter_wsaddon" .. wsid .. "#outfitter_validplywarn")
+		UIError(L("outfitter_validplywarn", wsid))
 		if extramodelinfos and istable(extramodelinfos) and extramodelinfos.discards and next(extramodelinfos.discards) then
 			for mdl, dat in next, extramodelinfos.discards or {} do
 				mdl = MDLToUI(mdl)
@@ -637,19 +645,19 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 		elseif dependency_manifest then
 			chosen_dependency_manifest = dependency_manifest
 		elseif err then
-			UIError("#outfitter_depreviewfailed" .. tostring(err))
+			UIError(L("outfitter_depreviewfailed", err))
 		end
 	end
 
 	co.sleep(.2)
 
 	if mdls[2] then
-			   UIMsg("#outfitter_models")
+		UIMsg(L"outfitter_models")
 		for k, mdl in next, mdls do
 			UIMsg(" " .. k .. ". " .. tostring(mdl and MDLToUI(mdl.Name)))
 		end
 	elseif mdls[1] then
-		UIMsg("#outfitter_gotmodel" .. tostring(MDLToUI(mdls[1].Name)))
+		UIMsg(L("outfitter_gotmodel", MDLToUI(mdls[1].Name)))
 	end
 
 	chosen_download_info = wsid
@@ -659,7 +667,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	mount_path = path
 
 	if mdls[2] then
-		UIMsg "#outfitter_choosemodelmnumber"
+		UIMsg(L"outfitter_choosemodelmnumber")
 		if opengui then GUIOpen() end
 	else
 		UIChangeModelToID(1, opengui)
@@ -685,10 +693,9 @@ function UIChoseHTTPGMA(download_info, opengui)
 	co.sleep(.1)
 	SetUIFetching(id, false, not data and (err and tostring(err) or "FAILED?"))
 	if not data then
-			   dbg("UIChoseHTTPGMA", id, "#outfitter_fetchfail", err, err2)
+		dbg("UIChoseHTTPGMA", id, "FetchWS failed:", err, err2)
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_dlfailws" ..
-		id .. ": " .. tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr()))
+		return UIError(L("outfitter_dlfailws", id, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -704,10 +711,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then GUIOpen() end
-					   return UIError("#outfitter_dlfailws" ..
-			id ..
-			": " .. tostring(extramodelinfos ~= nil and tostring(extramodelinfos) or
-			GetLastMountErr and GetLastMountErr()))
+			return UIError(L("outfitter_dlfailws", id, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -720,17 +724,16 @@ function UIChoseHTTPGMA(download_info, opengui)
 	if not mdls then
 		dbge("UIChoseHTTPGMA", id, "GMAPlayerModels failed for:", extramodelinfos, err)
 		notification.AddLegacy(
-			   '#outfitter_titlebrack' .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos),
+		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_parsefail" ..
-			   id .. "#outfitter_parsefaill" .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos))
+		return UIError(L("outfitter_parsefail", id, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
 	if not ok then
 		if opengui then GUIOpen() end
-			   return UIError("#outfitter_oversizeoutfit" .. tostring(err == "oversize vtf" and "Contains too big textures" or err))
+		return UIError(L("outfitter_outfitblocked", BlockErr(err)))
 	end
 
 	if not mdls[1] then
@@ -738,7 +741,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 
 		if opengui then GUIOpen() end
 
-			   UIError("#outfitter_wsaddon" .. id .. "#outfitter_validplywarn")
+		UIError(L("outfitter_validplywarn", id))
 		if extramodelinfos and istable(extramodelinfos) and extramodelinfos.discards and next(extramodelinfos.discards) then
 			for mdl, dat in next, extramodelinfos.discards or {} do
 				mdl = MDLToUI(mdl)
@@ -754,12 +757,12 @@ function UIChoseHTTPGMA(download_info, opengui)
 	co.sleep(.2)
 
 	if mdls[2] then
-			   UIMsg("#outfitter_models")
+		UIMsg(L"outfitter_models")
 		for k, mdl in next, mdls do
 			UIMsg(" " .. k .. ". " .. tostring(mdl and MDLToUI(mdl.Name)))
 		end
 	elseif mdls[1] then
-			   UIMsg("#outfitter_gotmodel" .. tostring(MDLToUI(mdls[1].Name)))
+		UIMsg(L("outfitter_gotmodel", MDLToUI(mdls[1].Name)))
 	end
 
 	chosen_download_info = download_info
@@ -769,7 +772,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 	mount_path = path
 
 	if mdls[2] then
-			   UIMsg "#outfitter_choosemodelmnumber"
+		UIMsg(L"outfitter_choosemodelmnumber")
 		if opengui then GUIOpen() end
 	else
 		UIChangeModelToID(1, opengui)
@@ -797,7 +800,7 @@ function SetAutowear()
 		}
 
 		util.SetPData("0", Tag .. '_autowear', json.encode(t))
-			   UIMsg("#outfitter_autowearon")
+		UIMsg(L"outfitter_autowearon")
 	else
 		ClearAutowear()
 	end
@@ -805,7 +808,7 @@ end
 
 function ClearAutowear()
 	util.RemovePData("0", Tag .. '_autowear')
-	UIMsg("#outfitter_autowearoff")
+	UIMsg(L"outfitter_autowearoff")
 end
 
 function GetAutowear()
@@ -830,8 +833,7 @@ function coUIOversizeMsg(pl, wsid)
 		szstr = ("(%s) "):format(string.NiceSize(fileinfo.size or 0))
 	end
 
-	       UIMsg("#outfitter_plyoutfitwarn", pl,
-		       ("#outfitter_plyoutfitwarnd"):format(szstr, maxsz))
+	UIMsg(L("outfitter_plyoutfitwarn", IsValid(pl) and pl:Nick() or tostring(pl), szstr, maxsz))
 end
 
 local dependency_failures = {}
@@ -841,12 +843,12 @@ function coUIDependencyFailureMsg(pl, wsid, err, err2)
 	dependency_failures[key] = true
 
 	local detail = err2 and " (" .. (err == "oversize" and string.NiceSize(err2) or tostring(err2)) .. ")" or ""
-	local msg = ("#outfitter_mounterror"):format(tostring(pl), tostring(err), detail)
+	local msg = L("outfitter_mounterror", IsValid(pl) and pl:Nick() or tostring(pl), err, detail)
 
-	Msg("#outfitter_titlebrack")
+	Msg("[Outfitter] ")
 	print(msg)
 	UIMsg(msg)
-	notification.AddLegacy("#outfitter_titlebrack" .. msg, NOTIFY_ERROR, 4)
+	notification.AddLegacy("[Outfitter] " .. msg, NOTIFY_ERROR, 4)
 end
 
 -- This is a horrible hack because of forethought was lacking when the rest of the code was made
@@ -874,9 +876,8 @@ function coDoAutowear()
 	SetUIFetching(wsid, false, not path and (err and tostring(err) or "FAILED?"))
 
 	if not path then
-			   dbg("coDoAutowear", wsid, "#outfitter_fetchfail", err, err2)
-			   return UIError("#outfitter_dlfailws" ..
-		wsid .. ": " .. tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr()))
+		dbg("coDoAutowear", wsid, "FetchWS failed:", err, err2)
+		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -898,10 +899,7 @@ function coDoAutowear()
 		if not mdls and extramodelinfos == 'notgma' and TestLZMA(path) then
 			local newpath, extramodelinfos = coDecompress(path)
 			if not newpath then
-							   return UIError("#outfitter_dlfailws" ..
-				wsid ..
-				": " ..
-				tostring(extramodelinfos ~= nil and tostring(extramodelinfos) or GetLastMountErr and GetLastMountErr()))
+				return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
 			end
 			path = newpath
 
@@ -912,22 +910,21 @@ function coDoAutowear()
 
 
 		if not mdls then
-					   dbge("coDoAutowear", wsid, "#outfitter_gmaplymodelfail", extramodelinfos, err)
+			dbge("coDoAutowear", wsid, "GMAPlayerModels failed for:", extramodelinfos, err)
 			notification.AddLegacy(
-			'[Outfitter] ' .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos),
+			'[Outfitter] ' .. ModelsErr(extramodelinfos),
 				NOTIFY_ERROR, 2)
-					   return UIError("#outfitter_parsingaddon" ..
-			wsid .. " failed: " .. tostring(extramodelinfos == "nomdls" and "no valid models found" or extramodelinfos))
+			return UIError(L("outfitter_parsingaddon", wsid, ModelsErr(extramodelinfos)))
 		end
 
 		local ok, err = GMABlacklist(path)
 		if not ok then
-					   return UIError("#outfitter_outfitblocked" .. tostring(err == "oversize vtf" and "Contains too big textures" or err))
+			return UIError(L("outfitter_outfitblocked", BlockErr(err)))
 		end
 
 		if not mdls[1] then
 			dbge("coDoAutowear", "GMAPlayerModels", wsid, "no models!?")
-					   return UIError("#outfitter_wsaddon" .. wsid .. "#outfitter_noplsmodels")
+			return UIError(L("outfitter_noplsmodels", wsid))
 		end
 	end
 
@@ -942,7 +939,7 @@ function coDoAutowear()
 		local ok, err = coMountWS(mount_path)
 
 		if not ok then
-					   return UIError("#outfitter_wsaddonfailmount" .. tostring(err))
+			return UIError(L("outfitter_mountwserror", err))
 		end
 	end
 
@@ -986,6 +983,6 @@ function UIWarnDownloadFailures(wsid)
 	if not warned then
 		warned = true
 		chat.AddText(Color(255, 100, 100, 255), "!!! ALERT !!! ", Color(255, 144, 144, 255),
-					   "#outfitter_steambugalert")
+			L"outfitter_steambugalert")
 	end
 end
