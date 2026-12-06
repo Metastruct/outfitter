@@ -709,7 +709,9 @@ hook.Add("OutfitApply", Tag, function(pl, mdl)
 
 		notification.AddLegacy(L"outfitter_changed", NOTIFY_UNDO, 2)
 		SOUND(GENERIC)
-		if silent_apply_mdl ~= mdl then
+		-- no "type !outfit send" nag when everyone already sees it (e.g. set by the server)
+		local networked = api and api.get_player_networked_data(pl)
+		if silent_apply_mdl ~= mdl and not (networked and networked.mdl == mdl) then
 			UIMsg(L"outfitter_sendoutfit")
 		end
 		silent_apply_mdl = nil
