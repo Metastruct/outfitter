@@ -212,7 +212,7 @@ function PANEL:CreatePanels()
 		LocalPlayer().outfitter_skin = setskin_id
 	end
 
-	r:SetText("#skin")
+	r:SetText("#outfitter_skin")
 	r:Dock(TOP)
 	r:SizeToContents()
 
