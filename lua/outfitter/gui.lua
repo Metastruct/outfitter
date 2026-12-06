@@ -907,12 +907,24 @@ end
 
 -- right-click details for a model list row, shared with gui_legacy.lua --
 
-function GUIModelMenu(dat)
+function GUIModelMenu(dat, rejected)
 	local path = dat and dat.Name
 	if not path then return end
 
 	local m = DermaMenu()
 	local summary = { path }
+
+	if rejected then
+		local header = m:AddOption("#outfitter_reject_title")
+		header:SetIcon('icon16/exclamation.png')
+		header:SetEnabled(false)
+		summary[#summary + 1] = language.GetPhrase("outfitter_reject_title")
+		for _, reason in ipairs(UIGetRejectReasons(dat)) do
+			summary[#summary + 1] = "  " .. reason
+			m:AddOption(reason, function() SetClipboardText(reason) end):SetIcon('icon16/error.png')
+		end
+		m:AddSpacer()
+	end
 
 	local function Line(text, icon)
 		summary[#summary + 1] = text
@@ -981,16 +993,57 @@ end
 -- Model list rows: remember the entry and open the details menu on right-click
 -- without selecting the row (selecting would wear the model).
 local line_base = baseclass.Get("DListView_Line")
-function GUIModelLine(line, dat)
+function GUIModelLine(line, dat, rejected)
 	line.outfitter_mdl = dat
+	line.outfitter_rejected = rejected
 	line.OnMousePressed = function(s, mc)
 		if mc == MOUSE_RIGHT then
-			GUIModelMenu(s.outfitter_mdl)
+			GUIModelMenu(s.outfitter_mdl, s.outfitter_rejected)
+			return
+		end
+		if s.outfitter_rejected then
+			surface.PlaySound "common/wpn_denyselect.wav"
 			return
 		end
 		return line_base.OnMousePressed(s, mc)
 	end
 	return line
+end
+
+local COL_REJECTED = Color(150, 70, 70)
+local COL_REJECTED_BG = Color(240, 30, 30, 35)
+
+-- Rejected models: greyed red, not selectable, reasons on right-click and hover
+local function RejectedLine(list, text, dat)
+	local line = list:AddLine(text)
+	if dat then
+		GUIModelLine(line, dat, true)
+		line:SetTooltip(table.concat(UIGetRejectReasons(dat), "\n"))
+	else
+		line.OnMousePressed = function() end
+	end
+	for _, col in pairs(line.Columns or {}) do
+		col:SetTextColor(COL_REJECTED)
+	end
+	local Paint = line.Paint
+	line.Paint = function(s, w, h)
+		local r = Paint and Paint(s, w, h)
+		surface.SetDrawColor(COL_REJECTED_BG)
+		surface.DrawRect(0, 0, w, h)
+		return r
+	end
+	return line
+end
+
+-- Appends the addon's rejected models (at most 30) to a model list
+function GUIAddRejectedLines(list)
+	local rejected, total = UIGetRejectedModels(30)
+	for _, dat in ipairs(rejected) do
+		RejectedLine(list, L("outfitter_invalidmodel", MDLToUI(dat.Name)), dat)
+	end
+	if total > #rejected then
+		RejectedLine(list, L("outfitter_reject_more", total - #rejected))
+	end
 end
 
 function GUIRebuildBGE()
@@ -1115,14 +1168,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 		end
 	end
 
-	local extra = UIGetMDLListExtra()
-	if extra and extra.discards then
-		for k, dat in next, extra.discards or {} do
-			local name = dat.Name and MDLToUI(dat.Name) or "???"
-			local pnl = GUIModelLine(self.mdllist:AddLine(language.GetPhrase("outfitter_invalidmodel"):format(name)), dat)
-			pnl:SetTooltip(dat.error_player or dat.error_vvd or "INVALID MODEL")
-		end
-	end
+	GUIAddRejectedLines(self.mdllist)
 
 	local history = UIGetHistory()
 	self.history_row:SetVisible(#history > 0)

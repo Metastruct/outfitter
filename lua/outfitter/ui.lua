@@ -529,6 +529,81 @@ function UIAdoptOutfit(wsid, mdl, path, mdls, extramodelinfos, dependency_manife
 	UIStateChanged()
 end
 
+-- rejected models (in the addon but not usable as player models) --
+
+-- extra.discards failed a check; extra.potential passed checks but is not a player model.
+-- Returns at most max entries sorted by path, and the total count.
+function UIGetRejectedModels(max)
+	local extra = mdllist_extra
+	if not extra then return {}, 0 end
+
+	local listed = {}
+	for _, v in ipairs(mdllist or {}) do listed[v.Name] = true end
+
+	local t = {}
+	for _, src in ipairs({ extra.discards, extra.potential }) do
+		for _, entry in pairs(src or {}) do
+			if entry.Name and not listed[entry.Name] then t[#t + 1] = entry end
+		end
+	end
+	table.sort(t, function(a, b) return a.Name < b.Name end)
+
+	local total = #t
+	for i = total, (max or 30) + 1, -1 do t[i] = nil end
+	return t, total
+end
+
+local category_reasons = {
+	arms = "outfitter_reject_arms",
+	viewmodel = "outfitter_reject_viewmodel",
+	worldmodel = "outfitter_reject_worldmodel",
+	animation = "outfitter_reject_animation",
+	prop = "outfitter_reject_prop",
+}
+
+local player_reasons = {
+	nobones = "outfitter_err_nobones",
+	noattachments = "outfitter_err_noattachments",
+	physics = "outfitter_reject_physics",
+	["bad model version"] = "outfitter_reject_version",
+	valid = "outfitter_reject_valid",
+	arms = "outfitter_reject_arms",
+	badinclude = "outfitter_reject_badinclude",
+	hdr = "outfitter_reject_header",
+}
+
+-- Human readable reasons why a rejected model entry is not offered as a player model
+function UIGetRejectReasons(entry)
+	local t = {}
+	local function add(s)
+		if s and not table.HasValue(t, s) then t[#t + 1] = s end
+	end
+
+	if entry.category and category_reasons[entry.category] then
+		add(L(category_reasons[entry.category]))
+	end
+
+	local perr = entry.error_player
+	if perr then
+		add(player_reasons[perr] and L(player_reasons[perr]) or L("outfitter_reject_other", perr))
+	end
+
+	local verr = entry.error_vvd
+	if verr then
+		local translated = TranslateError(verr)
+		add(translated ~= verr and translated or L("outfitter_reject_other", verr))
+	end
+
+	if entry.discard == "phy" then
+		add(L"outfitter_reject_phy")
+	elseif entry.discard == "MDLIsPlayermodel" then
+		add(L"outfitter_reject_unreadable")
+	end
+
+	if #t == 0 then add(L"outfitter_reject_notplayer") end
+	return t
+end
+
 -- model details for the model list context menus --
 
 -- Opens a listed model for inspection: from the game filesystem when mounted, otherwise

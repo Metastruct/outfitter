@@ -1071,6 +1071,7 @@ function GMAPlayerModels(fpath)
 		local path_extless = entry.Name:sub(1, -5)
 
 		local cat = CategorizeBadModelPath(path)
+		entry.category = cat
 
 		if gma and not gma:SeekToFileOffset(entry) then return nil, "seekfail" end
 		local path_fd = not gma and file.Open(path, 'rb', 'GAME')

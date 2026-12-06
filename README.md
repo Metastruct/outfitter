@@ -30,6 +30,10 @@ skins, bodygroups, bones, attachments, animations, face flexes, file size and in
 "Copy all details" puts everything on the clipboard for bug reports. This works before the model
 is mounted, too, by reading it straight from the downloaded addon.
 
+Models in the addon that can't be worn (hands, weapon and prop models, animation files, or models
+failing a check) are listed under the usable ones, greyed out in red, up to 30 of them. Hover or
+right-click one to see why it was rejected.
+
 ### Screenshots
 
 ![](http://i.imgur.com/hFsWKi4.png)
