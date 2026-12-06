@@ -805,7 +805,8 @@ function PANEL:RefreshStatus()
 	local saved_current = saved and current and saved.mdl == current.mdl and tostring(saved.wsid) == tostring(current.download_path)
 	self.chk_autowear:SetChecked(saved_current and true or false)
 	self.chk_autowear:SetEnabled((current or saved_current) and true or false)
-	self.btn_loadsaved:SetVisible((saved and not saved_current) and true or false)
+	self.btn_loadsaved:SetEnabled((saved and not saved_current) and true or false)
+	self.btn_loadsaved:SetTooltip(saved and L("outfitter_loadsavedtip", MDLToUI(saved.mdl)) or L"outfitter_loadsavednone")
 end
 
 gui_readytosend = false
@@ -898,6 +899,10 @@ function GUIRebuildBGE()
 	gui.content.bg_edit.model = nil
 	gui.content:RefreshBGE()
 end
+
+hook.Add("OutfitterUIState", Tag .. '_gui', function()
+	GUIRefresh()
+end)
 
 hook.Add("OutfitApply", Tag .. '_bge', function(pl, mdl)
 	if pl == LocalPlayer() and mdl then
@@ -1284,6 +1289,9 @@ function PANEL:Show(_, trychoose_mdl)
 		ToggleThirdperson(true)
 	end
 	self:DoRefresh(trychoose_mdl)
+
+	-- show an outfit worn without going through the UI (autowear, api.apply, Lua refresh)
+	co(coUIAdoptCurrentOutfit)
 end
 
 function PANEL:DoRefresh(trychoose_mdl)

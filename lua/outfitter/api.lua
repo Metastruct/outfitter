@@ -211,7 +211,7 @@ if CLIENT then
             if not IsValid(ent) then return end
             local submenu = option:AddSubMenu()
             submenu:AddOption("#outfitter_openof", function()
-                GUIOpen()
+                UIOpenGUI()
             end):SetImage("icon16/application_view_list.png")
             local mdl, download_path = ent:OutfitInfo()
 
@@ -311,7 +311,7 @@ if CLIENT then
         end,
 
         Action = function(self, ent)
-            GUIOpen()
+            UIOpenGUI()
         end
     })
 end

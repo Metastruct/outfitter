@@ -38,8 +38,6 @@ TODO
 	Create local NTagVisState ='of_s', LocalPlayer():SetNetData(NTagVisState, bitmap string of which EntIndex() has outfit visible ) . Update every 5 seconds.
 	Clone outfit if sv_allowcslua or player allows cloning.
 	
-	Fix autowear not showing up in GUI
-
 
 	BodyGroups testing 	471628201
 	NSFW test crashes: 2806932615 (huge addon, crashes outside outfitter?)

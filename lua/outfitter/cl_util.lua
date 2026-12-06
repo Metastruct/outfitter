@@ -1373,7 +1373,7 @@ concommand.Add("outfitter_dump", function()
 	end
 
 	MsgC(COL_SECTION, "\n=== History (played models) ===\n")
-	local hist = GUIGetHistory()
+	local hist = GUIGetHistory and GUIGetHistory()
 	if hist and next(hist) then
 		for i, v in ipairs(hist) do
 			MsgC(COL_INFO, string.format("[%d] %s\n", i, tostring(v[3])))

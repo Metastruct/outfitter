@@ -7,6 +7,18 @@ local GENERIC = "ui/buttonclick.wav"
 
 local NOUI = OUTFITTER_NO_UI
 
+-- ui.lua is the headless layer (selection state, commands, chat feedback, autowear).
+-- Frontends such as gui.lua define GUIOpen and listen to the OutfitterUIState hook;
+-- nothing here may assume a frontend is loaded.
+function UIOpenGUI(...)
+	local open = GUIOpen
+	if open then return open(...) end
+end
+
+function UIStateChanged()
+	hook.Run("OutfitterUIState")
+end
+
 function SOUND(s, force)
 	if NOUI or (not force and not CanPlaySounds()) then return end
 	surface.PlaySound(s)
@@ -165,7 +177,7 @@ local function Command(com, v1)
 		elseif v1 == "fullupdate" then
 			Fullupdate()
 		else
-			GUIOpen()
+			UIOpenGUI()
 			--UIError"Invalid command"
 		end
 		return true
@@ -183,10 +195,10 @@ local function Command(com, v1)
 			FixLocalPlayerAnimations(true)
 		elseif v1 == "fullupdate" then
 			Fullupdate()
-		elseif v1 and v1:len() > 0 then
+		elseif v1 and v1:len() > 0 and GUIWantChangeModel then
 			GUIWantChangeModel(v1)
 		else
-			GUIOpen()
+			UIOpenGUI()
 		end
 		return true
 	end
@@ -409,6 +421,78 @@ function UIGetDependencyManifest()
 	return chosen_dependency_manifest
 end
 
+local function FindModelIndex(mdls, mdl)
+	for k, v in ipairs(mdls) do
+		if v.Name == mdl then return k end
+	end
+end
+
+-- Point the selection state at an outfit that is already worn (autowear, api.apply,
+-- state lost to a Lua refresh) so frontends can show it. Applies and mounts nothing.
+function UIAdoptOutfit(wsid, mdl, path, mdls, extramodelinfos, dependency_manifest)
+	local list = {}
+	for k, v in ipairs(istable(mdls) and mdls or {}) do list[k] = v end
+	local n = FindModelIndex(list, mdl)
+	if not n then
+		n = #list + 1
+		list[n] = { Name = mdl }
+	end
+
+	chosen_download_info = wsid
+	mdllist = list
+	mdllist_extra = istable(extramodelinfos) and extramodelinfos or nil
+	handslist = mdllist_extra and mdllist_extra.hands
+	mount_path = path
+	tried_mounting = nil
+	chosen_mdl = n
+	chosen_dependency_manifest = NormalizeDependencyManifest(dependency_manifest)
+
+	UIStateChanged()
+end
+
+local adopting
+function coUIAdoptCurrentOutfit()
+	local pl = LocalPlayer()
+	if not pl:IsValid() then return end
+
+	local mdl, wsid = pl:OutfitInfo()
+	if not mdl or mdl == "" or not tonumber(wsid) then return end
+
+	-- same addon already selected: only the model may differ
+	if mdllist and tostring(chosen_download_info) == tostring(wsid) then
+		local n = FindModelIndex(mdllist, mdl)
+		if n then
+			if chosen_mdl ~= n then
+				chosen_mdl = n
+				UIStateChanged()
+			end
+			return true
+		end
+	end
+
+	local key = mdl .. "|" .. tostring(wsid)
+	if adopting == key then return end
+	adopting = key
+
+	local prev = chosen_download_info
+	local path = coFetchWS(wsid) -- worn, so normally already fetched
+	local mdls, extramodelinfos
+	if isstring(path) then
+		mdls, extramodelinfos = GMAPlayerModels(path)
+	end
+	adopting = nil
+
+	if not isstring(path) then return end
+
+	-- bail if the outfit or the selection changed while we were parsing
+	local mdl2, wsid2 = pl:OutfitInfo()
+	if mdl2 ~= mdl or tostring(wsid2) ~= tostring(wsid) then return end
+	if chosen_download_info ~= prev then return end
+
+	UIAdoptOutfit(wsid, mdl, path, mdls, extramodelinfos, pl:OutfitDependencyManifest())
+	return true
+end
+
 function UISetDependencyManifest(dependency_manifest)
 	chosen_dependency_manifest = NormalizeDependencyManifest(dependency_manifest)
 end
@@ -482,16 +566,16 @@ function UIChangeModelToID(n, opengui)
 	chosen_mdl = nil
 
 	if not chosen_download_info then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L"outfitter_typeonly")
 	end
 	if not mdllist or #mdllist == 0 then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L"outfitter_whatmodel")
 	end
 	local mdl = mdllist[n]
 	if not mdl then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L"outfitter_invalidindex")
 	end
 
@@ -499,7 +583,7 @@ function UIChangeModelToID(n, opengui)
 	local ok, err = coMountWS(mount_path)
 
 	if not ok then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_mountwserror", err))
 	end
 
@@ -531,6 +615,10 @@ hook.Add("OutfitApply", Tag, function(pl, mdl)
 
 		if NOUI then return end
 
+		if mdl ~= "" then
+			co(coUIAdoptCurrentOutfit)
+		end
+
 		notification.AddLegacy(L"outfitter_changed", NOTIFY_UNDO, 2)
 		SOUND(GENERIC)
 		if silent_apply_mdl ~= mdl then
@@ -538,7 +626,7 @@ hook.Add("OutfitApply", Tag, function(pl, mdl)
 		end
 		silent_apply_mdl = nil
 		if opengui then
-			GUIOpen()
+			UIOpenGUI()
 		end
 	end
 end)
@@ -578,7 +666,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 
 	if not path then
 		dbg("UIChoseWorkshop", wsid, "FetchWS failed:", err, err2)
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
@@ -593,7 +681,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	if not mdls and extramodelinfos == 'notgma' and TestLZMA(path) then
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
-			if opengui then GUIOpen() end
+			if opengui then UIOpenGUI() end
 			return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
@@ -609,20 +697,20 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 		notification.AddLegacy(
 		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_parsingaddon", wsid, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
 	if not ok then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_outfitblocked", BlockErr(err)))
 	end
 
 	if not mdls[1] then
 		dbg("UIChoseWorkshop", "GMAPlayerModels", wsid, "no valid models!?")
 
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 
 		UIError(L("outfitter_validplywarn", wsid))
 		if extramodelinfos and istable(extramodelinfos) and extramodelinfos.discards and next(extramodelinfos.discards) then
@@ -640,7 +728,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	if review_dependencies and ShouldMountChildren() then
 		local dependency_manifest, err = coUIReviewDependencies(wsid, previous_dependency_manifest)
 		if dependency_manifest == false then
-			GUIOpen()
+			UIOpenGUI()
 			return
 		elseif dependency_manifest then
 			chosen_dependency_manifest = dependency_manifest
@@ -668,7 +756,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 
 	if mdls[2] then
 		UIMsg(L"outfitter_choosemodelmnumber")
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 	else
 		UIChangeModelToID(1, opengui)
 	end
@@ -694,7 +782,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 	SetUIFetching(id, false, not data and (err and tostring(err) or "FAILED?"))
 	if not data then
 		dbg("UIChoseHTTPGMA", id, "FetchWS failed:", err, err2)
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_dlfailws", id, DownloadErr(err)))
 	end
 	co.sleep(.2)
@@ -710,7 +798,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 	if not mdls and extramodelinfos == 'notgma' and TestLZMA(path) then
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
-			if opengui then GUIOpen() end
+			if opengui then UIOpenGUI() end
 			return UIError(L("outfitter_dlfailws", id, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
@@ -726,20 +814,20 @@ function UIChoseHTTPGMA(download_info, opengui)
 		notification.AddLegacy(
 		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_parsefail", id, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
 	if not ok then
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 		return UIError(L("outfitter_outfitblocked", BlockErr(err)))
 	end
 
 	if not mdls[1] then
 		dbg("UIChoseHTTPGMA", "GMAPlayerModels", id, "no valid models!?")
 
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 
 		UIError(L("outfitter_validplywarn", id))
 		if extramodelinfos and istable(extramodelinfos) and extramodelinfos.discards and next(extramodelinfos.discards) then
@@ -773,7 +861,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 
 	if mdls[2] then
 		UIMsg(L"outfitter_choosemodelmnumber")
-		if opengui then GUIOpen() end
+		if opengui then UIOpenGUI() end
 	else
 		UIChangeModelToID(1, opengui)
 	end
@@ -949,6 +1037,11 @@ function coDoAutowear()
 
 	-- returns instantly, but should be instant anyway
 	OnChangeOutfit(LocalPlayer(), mdl, chosen_download_info, nil, nil, dependency_manifest)
+
+	if skip_additional_checks then
+		mdls, extramodelinfos = GMAPlayerModels(mount_path)
+	end
+	UIAdoptOutfit(chosen_download_info, mdl, mount_path, mdls, extramodelinfos, dependency_manifest)
 
 	-- cannot enforce hands without crashing at the moment
 	dbg("coDoAutowear", "EnforceHands", ShouldHands(), next(handslist or {}))
