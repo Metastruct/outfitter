@@ -1169,7 +1169,7 @@ function coUIOversizeMsg(pl, wsid)
 
 	local maxsz = outfitter_maxsize:GetFloat()
 	maxsz = maxsz * 1000 * 1000
-	maxsz = string.NiceSize(maxsz)
+	maxsz = NiceLimitSize(maxsz)
 	local szstr = ""
 	if fileinfo and istable(fileinfo) and fileinfo.size then
 		szstr = ("(%s) "):format(string.NiceSize(fileinfo.size or 0))

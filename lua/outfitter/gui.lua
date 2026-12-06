@@ -229,7 +229,7 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 
 		status:SetText(L("outfitter_deps_status", count,
 			string.NiceSize(dependency_size), string.NiceSize(size),
-			maxsize > 0.1 and string.NiceSize(maxsize) or L"outfitter_deps_nolimit"))
+			maxsize > 0.1 and NiceLimitSize(maxsize) or L"outfitter_deps_nolimit"))
 		status:SetTextColor(oversize and status_error_color or status_ok_color)
 		accept:SetText(oversize and "#outfitter_deps_increase" or "#outfitter_deps_useselected")
 	end

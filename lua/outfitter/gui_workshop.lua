@@ -130,7 +130,7 @@ local function OverDefaultMaxSize(size)
 end
 
 local function OverDefaultText()
-	return language.GetPhrase("outfitter_ws_overdefault"):format(string.NiceSize(DefaultMaxSize()))
+	return language.GetPhrase("outfitter_ws_overdefault"):format(NiceLimitSize(DefaultMaxSize()))
 end
 
 local function Ellipsize(text, font, maxw)
@@ -290,7 +290,7 @@ function CARD:PaintOver(w, h)
 	if self.oversize then
 		-- always visible: most players won't see this outfit
 		surface.SetFont(FONT_BADGE)
-		local text = string.NiceSize(self.info.size or 0)
+		local text = NiceSizeMB(self.info.size or 0)
 		local tw, th = surface.GetTextSize(text)
 		local bw, bh = tw + 16 + 18, th + 8
 		local x = w - bw - 6
@@ -716,7 +716,7 @@ function QUICK:ShowDependencies(graph, err)
 	local maxsize = OutfitMaxSize()
 	local oversize = maxsize > 0.1 and total > maxsize
 	if oversize then
-		text = text .. "\n" .. language.GetPhrase("outfitter_ws_depsoversize"):format(string.NiceSize(maxsize))
+		text = text .. "\n" .. language.GetPhrase("outfitter_ws_depsoversize"):format(NiceLimitSize(maxsize))
 	end
 	local overdefault = not oversize and OverDefaultMaxSize(total)
 	if overdefault then

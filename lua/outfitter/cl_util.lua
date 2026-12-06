@@ -254,8 +254,18 @@ do
 		return (tonumber(outfitter_maxsize:GetDefault()) or 0) * 1000 * 1000
 	end
 
+	-- size limits are whole megabytes (outfitter_maxsize), decimals only add noise
+	function NiceLimitSize(bytes)
+		return ("%d MB"):format(math.Round(bytes / 1000 / 1000))
+	end
+
+	-- rounded up, so something just over a limit never reads as equal to it
+	function NiceSizeMB(bytes)
+		return ("%d MB"):format(math.ceil(bytes / 1000 / 1000))
+	end
+
 	function OutfitDefaultMaxSizeText()
-		return L("outfitter_maxdlsizedefault", string.NiceSize(OutfitDefaultMaxSize()))
+		return L("outfitter_maxdlsizedefault", NiceLimitSize(OutfitDefaultMaxSize()))
 	end
 end
 
