@@ -1378,34 +1378,26 @@ concommand.Add("outfitter_camera_toggle",
 	nil, "Toggle thirdperson camera")
 
 concommand.Add("outfitter_dump", function()
-	local COL_PLAYER = Color(255, 200, 100)
 	local COL_INFO = Color(180, 180, 180)
 	local COL_SECTION = Color(130, 200, 255)
 	local COL_VALUE = Color(200, 255, 200)
 	local COL_NONE = Color(140, 140, 140)
 	local COL_KEY = Color(200, 200, 200)
 
---[[TODO: Add 
-	local key = util.GetPData("0", CrashingTagk, false)
-	if not key or key == "" then return end
-	local val = util.GetPData("0", CrashingTagv, "")
-	
-	Model: GetModel or original_model
-	Outfi: OutfitInfo if exists
-	 - skin
-	 - bodygroup table
-	 - etc
-	]]
+	if PrintPlayerStatus then
+		PrintPlayerStatus(true)
+	end
 
-	MsgC(COL_SECTION, "\n=== Players ===\n")
-	for i, pl in ipairs(player.GetAll()) do
-		local mdl, download_path, skin, bodygroups = pl:OutfitInfo()
-		MsgC(COL_PLAYER, string.format("[%d] %s\n", pl:UserID(), pl:Nick()))
-		MsgC(COL_KEY, "  original_model = ")
-		MsgC(COL_INFO, pl.original_model or "nil\n")
-		MsgC(COL_KEY, "  OutfitInfo: ")
-		MsgC(COL_INFO, string.format("mdl=%s, download_path=%s, skin=%s, bodygroups=%s\n",
-			tostring(mdl), tostring(download_path), tostring(skin), tostring(bodygroups or {})))
+	MsgC(COL_SECTION, "\n=== Crash blacklist ===\n")
+	local crashlist = GetCrashList and GetCrashList()
+	if crashlist and next(crashlist) then
+		for key, vals in pairs(crashlist) do
+			for val in pairs(istable(vals) and vals or {}) do
+				MsgC(COL_INFO, tostring(key), " ", tostring(val), "\n")
+			end
+		end
+	else
+		MsgC(COL_NONE, "none\n")
 	end
 
 	MsgC(COL_SECTION, "\n=== Autoload ===\n")

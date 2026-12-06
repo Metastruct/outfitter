@@ -119,6 +119,8 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_skin_set` | Set skin number |
 | `outfitter_camera_toggle` | Toggle thirdperson camera |
 | `outfitter_testmode` | (Admin) Spawn bots with test outfits |
+| `outfitter_status` | Each player's outfit. Client: worn / loading / error / rejected / dormant / too far, with the reason, visible players first, then by distance. Server console (or admins): what each player has networked, players with an outfit first, then by user ID |
+| `outfitter_dump` | `outfitter_status` with per-player details (original model, skin, bodygroups, load state), plus the crash blacklist, autowear, blocklist and history |
 
 ### Outfits set by the server
 

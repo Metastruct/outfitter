@@ -130,6 +130,23 @@ function GetLastMountErr(wsid)
 	return lme
 end
 
+-- Requested models that were not accepted as player models. Not enforced (they still get
+-- mounted and set), only remembered so outfitter_status / outfitter_dump can say why.
+-- [download_info][mdl] = GMAPlayerModels entry, or false when the addon doesn't have it.
+_rejected_requests = rawget(_M, "_rejected_requests") or {}
+function RecordRejectedRequest(download_info, mdl, entry)
+	if not download_info or not mdl then return end
+	download_info = tostring(download_info)
+	_rejected_requests[download_info] = _rejected_requests[download_info] or {}
+	_rejected_requests[download_info][mdl] = entry or false
+end
+
+function GetRejectedRequest(download_info, mdl)
+	local t = download_info and _rejected_requests[tostring(download_info)]
+	if not t then return nil end
+	return t[mdl]
+end
+
 local function cantmount(wsid, reason, ...)
 	fetching[wsid] = false
 	res[wsid] = reason or "failed?"
@@ -750,6 +767,7 @@ function NeedWS(wsid, pl, mdl, dependency_manifest)
 		if not has then
 			-- TODO: Make enforced
 			local bad = extra.potential[mdl] or extra.discards[mdl]
+			RecordRejectedRequest(wsid, mdl, bad)
 			if bad then
 				dbge("NeedWS", wsid, path, "requested mdl was discarded", mdl)
 				--			elseif GMAHasFile()
@@ -956,6 +974,7 @@ function coFetchGMA(download_info, pl, mdl)
 		if not has then
 			-- TODO: Make enforced
 			local bad = extra.potential[mdl] or extra.discards[mdl]
+			RecordRejectedRequest(download_info, mdl, bad)
 			if bad then
 				dbge("NeedHTTPGMA", download_info, path, "requested mdl was discarded", mdl)
 				--			elseif GMAHasFile()

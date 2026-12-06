@@ -139,6 +139,7 @@ inc 'gui_legacy'	'cl'
 inc 'net'		'sh'
 
 inc 'api'		'cl'
+inc 'status'	'sh'
 
 inc 'cl_hud'	'cl'
 
