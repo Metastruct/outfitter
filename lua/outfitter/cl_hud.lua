@@ -68,23 +68,23 @@ hook.Add("HUDPaintBackground", Tag, function()
         local info = download_path and _load_info_history[download_path]
         if info then
             if info.state == "error" then
-                status = "Failed: " .. (ExplainErrorCode(info.error, download_path) or info.error or "unknown")
+                status = L("outfitter_hud_failed", ExplainErrorCode(info.error, download_path) or info.error or L"outfitter_err_unknown")
                 status_color = Color(255, 120, 120)
             elseif info.state == "loading" then
-                status = "Loading..."
+                status = L"outfitter_hud_loading"
                 status_color = Color(255, 255, 120)
             else
-                status = "Ready"
+                status = nil
                 status_color = Color(120, 255, 120)
             end
         elseif ent.outfitter_changing then
-            status = "Loading..."
+            status = L"outfitter_hud_loading"
             status_color = Color(255, 255, 120)
         elseif not HasMDL(mdl) then
-            status = "Pending..."
+            status = L"outfitter_hud_pending"
             status_color = Color(200, 200, 120)
         else
-            status = "Ready"
+            status = nil
             status_color = Color(120, 255, 120)
         end
         title = ResolveTitle(download_path)
@@ -92,7 +92,7 @@ hook.Add("HUDPaintBackground", Tag, function()
     else
         local reason, data = api.describe_outfit_error(ent)
         if not reason then return end
-        status = "Failed: " .. reason
+        status = L("outfitter_hud_failed", reason)
         status_color = Color(255, 120, 120)
         mdl = data and data.mdl or "?"
         title = ResolveTitle(data and data.download_path)
@@ -108,7 +108,7 @@ hook.Add("HUDPaintBackground", Tag, function()
         lines[#lines + 1] = {text = title, color = Color(200, 200, 255), font = FONT}
     end
     lines[#lines + 1] = {text = mdl, color = Color(255, 255, 255), font = FONT_SM}
-    if status ~= "Ready" then
+    if status then
         lines[#lines + 1] = {text = status, color = status_color, font = FONT_SM}
     end
     if size_str then

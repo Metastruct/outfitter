@@ -137,12 +137,12 @@ function api.describe_outfit_error(ply)
 
     if data then
         if api.is_blocked(data.mdl) then
-            return "Hidden by your outfit blocklist", data
+            return L"outfitter_err_blocklisted", data
         end
         if ply.enforce_model == data.mdl then
             return nil
         end
-        return "Unknown error", data
+        return L"outfitter_err_unknown", data
     end
 
     return nil
@@ -221,11 +221,11 @@ if CLIENT then
                     local reason, last
                     if ent.outfitter_last_error then
                         last = ent.outfitter_last_error
-                        reason = ExplainErrorCode(last.error, last.download_path) or last.error or "Unknown error"
+                        reason = ExplainErrorCode(last.error, last.download_path) or last.error or L"outfitter_err_unknown"
                     elseif api.is_blocked(netdata.mdl) then
-                        reason = "Hidden by your outfit blocklist"
+                        reason = L"outfitter_err_blocklisted"
                     else
-                        reason = "Unknown error"
+                        reason = L"outfitter_err_unknown"
                     end
 
                     submenu:AddOption(reason, function() end):SetImage("icon16/exclamation.png")
@@ -284,20 +284,20 @@ if CLIENT then
             local developer = GetConVar("developer")
             local me = LocalPlayer()
             if IsValid(me) and me:IsAdmin() and developer and developer:GetBool() then
-                local debugmenu = submenu:AddSubMenu("Debug", function() end, "icon16/wrench.png")
-                debugmenu:AddOption("Copy my outfit to this bot", function()
+                local debugmenu = submenu:AddSubMenu("#debug", function() end, "icon16/wrench.png")
+                debugmenu:AddOption("#outfitter_dbg_copytobot", function()
                     local ok, err = SendDebugOutfitToBot(ent)
                     if not ok then
                         chat.AddText("[Outfitter] " .. tostring(err or "failed"))
                     end
                 end)
-                debugmenu:AddOption("Clear this bot's outfit", function()
+                debugmenu:AddOption("#outfitter_dbg_clearbot", function()
                     local ok, err = SendDebugClearOutfit(ent)
                     if not ok then
                         chat.AddText("[Outfitter] " .. tostring(err or "failed"))
                     end
                 end)
-                debugmenu:AddOption("Dump outfit info", function()
+                debugmenu:AddOption("#outfitter_dbg_dump", function()
                     local mdl, download_path, skin, bodygroups, dependency_manifest = ent:OutfitInfo()
                     PrintTable({
                         mdl = mdl,

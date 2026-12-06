@@ -110,7 +110,7 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 
 	local frame = vgui.Create('DFrame', nil, 'dependency selector')
 	frame:SetDeleteOnClose(true)
-	frame:SetTitle("Outfitter dependencies")
+	frame:SetTitle("#outfitter_deps_title")
 	frame:SetIcon('icon16/bricks.png')
 	frame:SetSize(math.min(ScrW() - 64, 720), math.min(ScrH() - 64, 560))
 	frame.Paint = paint_frame
@@ -227,11 +227,11 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 		local maxsize = OutfitMaxSize()
 		local oversize = maxsize > 0.1 and size > maxsize
 
-		status:SetText(("%d selected, %s dependencies, %s with outfit, %s limit"):format(count,
+		status:SetText(L("outfitter_deps_status", count,
 			string.NiceSize(dependency_size), string.NiceSize(size),
-			maxsize > 0.1 and string.NiceSize(maxsize) or "no"))
+			maxsize > 0.1 and string.NiceSize(maxsize) or L"outfitter_deps_nolimit"))
 		status:SetTextColor(oversize and status_error_color or status_ok_color)
-		accept:SetText(oversize and "Increase limit and accept" or "Use selected dependencies")
+		accept:SetText(oversize and "#outfitter_deps_increase" or "#outfitter_deps_useselected")
 	end
 
 	local seen = {}
@@ -258,12 +258,12 @@ function GUIReviewDependencies(graph, dependency_manifest, cb)
 		local check = row:Add("DCheckBoxLabel")
 		check:Dock(FILL)
 		check:DockMargin(math.max(0, depth - 1) * 16, 2, 4, 2)
-		local text = ("%s [%s] (%s)"):format(node.title or "Unknown workshop item", id, string.NiceSize(node.size))
+		local text = ("%s [%s] (%s)"):format(node.title or L"outfitter_deps_unknownitem", id, string.NiceSize(node.size))
 		if node.error then
-			text = text .. " - unavailable: " .. node.error
+			text = L("outfitter_deps_rowunavail", text, node.error)
 		end
 		check:SetText(text)
-		check:SetTooltip(node.error and ("Unavailable: " .. node.error) or ("Workshop " .. id))
+		check:SetTooltip(node.error and L("outfitter_deps_unavailable", node.error) or L("outfitter_deps_workshop", id))
 		check:SetChecked(selected[id] and true or false)
 		check:SetEnabled(not node.error)
 		set_check_text_color(check, node.error and unavailable_color or text_color)
@@ -512,7 +512,7 @@ function PANEL:CreateOutfitPage(page)
 			local dependency_manifest, err = coUIReviewDependencies(wsid, UIGetDependencyManifest())
 			if dependency_manifest == false then return end
 			if not dependency_manifest then
-				return UIError("Dependency review failed: " .. tostring(err))
+				return UIError(L("outfitter_depreviewfailed", err))
 			end
 
 			UIApplyDependencyManifest(dependency_manifest)
@@ -997,9 +997,8 @@ function PANEL:RefreshDependencyButton()
 
 		local has_dependencies = graph and graph.count > 0
 		button:SetEnabled(has_dependencies)
-		button:SetTooltip(has_dependencies and "Review the dependencies sent with this outfit" or
-			(graph and "This workshop outfit does not declare dependencies" or
-				("Could not read dependencies: " .. tostring(err))))
+		button:SetTooltip(has_dependencies and "#outfitter_review_deps" or
+			(graph and "#outfitter_deps_none" or L("outfitter_deps_readfail", err)))
 	end)
 end
 
@@ -1035,7 +1034,7 @@ function PANEL:DoRefresh(trychoose_mdl)
 				self.lbl_chosen:SetText("#outfitter_badgma")
 			else
 				local size = hdrs and hdrs["Content-Length"] and tonumber(hdrs["Content-Length"])
-				self.lbl_chosen:SetText(("GMA HEAD OK (%s)"):format(size and string.NiceSize(size) or "Size Unknown!"))
+				self.lbl_chosen:SetText(L("outfitter_gmaheadok", size and string.NiceSize(size) or L"outfitter_sizeunknown"))
 			end
 		end
 	end)

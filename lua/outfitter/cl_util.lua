@@ -40,11 +40,11 @@ local Player = FindMetaTable "Player"
 
 function TranslateError(err, ...)
 	if err == 'maxverts' then
-		err = 'Model is too complex (too many vertexes). This would lag lower quality PCs.'
+		err = L"outfitter_err_maxverts"
 	elseif err == 'nobones' then
-		err = "Playermodel needs to have bones"
+		err = L"outfitter_err_nobones"
 	elseif err == 'noattachments' then
-		err = "Does not have eyes attachment, this breaks many addons"
+		err = L"outfitter_err_noattachments"
 	end
 	return err
 end
@@ -307,12 +307,12 @@ do
 			if content_descriptors then
 				for _, desc in ipairs(content_descriptors) do
 					if desc ~= "gore" and (desc == "adult_only" or desc == "general_mature" or desc == "suggestive" or desc == "nudity") then
-						return ("Blocked by content rating (%s)"):format(desc)
+						return L("outfitter_err_rating", desc)
 					end
 				end
 			end
 			if IsTitleNSFW(title) then
-				return "Blocked by content rating (title)"
+				return L"outfitter_err_rating_title"
 			end
 		end
 
@@ -320,7 +320,7 @@ do
 			local t = title and title:lower()
 			for _, l in pairs(blocklist) do
 				if t and t:find(l, 1, true) then
-					return ("Blocked by title filter (%q)"):format(l)
+					return L("outfitter_err_titlefilter_term", l)
 				end
 			end
 		end
@@ -348,58 +348,58 @@ do
 					end
 				end
 			end
-			return "Blocked by title filter"
+			return L"outfitter_err_titlefilter"
 		end
 		if err == 'oversize' then
-			return "Blocked: addon is larger than the allowed download size"
+			return L"outfitter_err_oversize"
 		end
 		if err == 'mdl' or err == 'invalid' then
-			return "Model is not loaded"
+			return L"outfitter_err_mdl"
 		end
 		if err == 'download' then
-			return "Workshop download failed"
+			return L"outfitter_err_download"
 		end
 		if err == 'file-corrupt' then
-			return "Downloaded addon is empty or corrupt (<=0.5 KB): failed download or GMod x86-64 not exposing the gma"
+			return L"outfitter_err_file_corrupt"
 		end
 		if err == 'file-missing' then
-			return "Downloaded addon file is missing after decompression"
+			return L"outfitter_err_file_missing"
 		end
 		if err == 'file' then
-			return "Could not read the downloaded addon file (corrupt, or GMod x86-64 does not expose gma contents)"
+			return L"outfitter_err_file"
 		end
 		if err == 'notgma' then
-			return "Downloaded addon is not a valid gma archive"
+			return L"outfitter_err_notgma"
 		end
 		if err == 'gma-parse' then
-			return "Could not parse the addon archive"
+			return L"outfitter_err_gma_parse"
 		end
 		if err == 'mount' then
-			return "Failed to mount the addon"
+			return L"outfitter_err_mount"
 		end
 		if err == 'gmarebuild' then
-			return "Failed to rebuild the addon (outdated?)"
+			return L"outfitter_err_gmarebuild"
 		end
 		if err == 'new_addon' then
-			return "Blocked: addon is less than a week old"
+			return L"outfitter_err_new_addon"
 		end
 		if err == 'banned' then
-			return "This workshop item is banned"
+			return L"outfitter_err_banned"
 		end
 		if err == 'undownloadable' then
-			return "This workshop item cannot be downloaded"
+			return L"outfitter_err_undownloadable"
 		end
 		if err == 'noplayer' then
-			return "Player left while applying the outfit"
+			return L"outfitter_err_noplayer"
 		end
 		if err == 'outdated' then
-			return "Outfit changed while it was being applied"
+			return L"outfitter_err_outdated"
 		end
 		if err == 'canoutfit' then
-			return "Rejected by an outfit rule"
+			return L"outfitter_err_canoutfit"
 		end
 		if err == 'disabled' then
-			return "Outfitter is disabled"
+			return L"outfitter_err_disabled"
 		end
 		return err
 	end

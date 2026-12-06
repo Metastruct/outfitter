@@ -489,7 +489,7 @@ function InitCrashSys()
 			local n = table.Count(crashlist)
 			table.Empty(crashlist)
 			SAVE()
-			chat.AddText("Cleared blacklist (had " .. n .. ")")
+			chat.AddText(L("outfitter_clearedblacklist", n))
 		end, nil, "Clear the crash blacklist")
 
 		concommand.Add(Tag .. "_dump", function()
