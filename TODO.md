@@ -55,6 +55,27 @@ removed from the Workshop.
 - Interlock downloads so they don't all run at once: at least never more than 2
   downloads at a time, and do LZMA decompression as its own step.
 
+## Server-side player models
+
+- **Reverse outfitter** (option): when a player's server-side player model doesn't exist
+  for you, show them as Kleiner instead of an error model. Fixes people who wear PAC
+  models when you have blocked PAC models or PAC altogether.
+- **Server-side outfit model** (option, related): have the server set the player's model
+  to the outfit's mdl, even though it doesn't exist on the server, instead of keeping
+  the gamemode's model. Clients that have the outfit mounted then see it without the
+  client-side model override hacks (`EnforceModel`, `cl_hacks.lua`).
+
+## Research
+
+- Check whether [3796480235](https://steamcommunity.com/sharedfiles/filedetails/?id=3796480235)
+  ("Optimized Outfitter: Multiplayer Playermodels + New UI", an Outfitter re-upload,
+  updated 2026-09-07) has changes worth taking. It claims fixed multiplayer issues,
+  better DarkRP compatibility, less processing overhead and a new UI.
+- Check [3606816117](https://steamcommunity.com/sharedfiles/filedetails/?id=3606816117)
+  ("Outfitter Patcher", updated 2025-11-17). It patches Outfitter to load hands for
+  models the default hands rules miss; its rules may belong in Outfitter itself. Its
+  comments list models that still don't work.
+
 ## Bugs
 
 - Verify 187243854 goes through without any rejects (see above).
