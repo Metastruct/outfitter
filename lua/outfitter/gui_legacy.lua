@@ -337,12 +337,9 @@ function PANEL:Init()
 				hidegui()
 			else
 				if IsHTTPURL(url) then
-					if AllowedHTTPURL(url) then
+					if CheckOwnHTTPURL(url) then
 						hidegui()
 						UIChoseHTTPGMA(url, true)
-					else
-						chat.AddText(L"outfitter_warnlist")
-						surface.PlaySound "common/warning.wav"
 					end
 				else
 					dbg("Not HTTP URL", url)
