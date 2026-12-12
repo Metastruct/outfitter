@@ -295,7 +295,7 @@ do
 	end
 
 	-- Session-only bypasses for specific workshop items ("temporarily unblock").
-	-- These only skip the local title blocklist; the NSFW/content rating filter still applies.
+	-- These skip the local title blocklist and the outfitter_maxsize limit; the NSFW/content rating filter still applies.
 	local temporary_allows = {}
 
 	function TemporarilyAllowWS(wsid)

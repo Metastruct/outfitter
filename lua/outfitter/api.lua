@@ -148,7 +148,7 @@ function api.describe_outfit_error(ply)
     return nil
 end
 
----Temporarily unblocks a player's outfit (session-only) and retries downloading/applying it.
+---Temporarily unblocks a player's outfit (session-only, also bypasses the size limit) and retries downloading/applying it.
 ---Clears the workshop fetch failure cache so a previously-blocked item is fetched again.
 ---@param ply Player
 ---@return boolean ok
