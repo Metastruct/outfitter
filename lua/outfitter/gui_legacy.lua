@@ -357,7 +357,7 @@ function PANEL:Init()
 			local submit = function()
 				SubmitURL(url, hidegui)
 			end
-			if UrlToWorkshopID(url, true) then
+			if UrlToWorkshopID(url, true) or IsDirectGMAURL(url) then
 				return submit()
 			end
 			if not GetConVar(Tag .. "_debug_cefcheck"):GetBool() then
