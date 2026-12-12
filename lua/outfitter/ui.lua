@@ -1344,6 +1344,10 @@ function coDoAutowear()
 		dbg("SetBodyGroupData", setbodygroupdata)
 		LocalPlayer():SetBodyGroupData(setbodygroupdata)
 	end
+	if istable(bodygroup) then
+		-- what outfitter_bodygroups_set would have left behind; SetAutowear saves it again
+		LocalPlayer().outfitter_bodygroups = bodygroup
+	end
 	if skin then
 		skin = tonumber(skin or 0) or 0
 		LocalPlayer().outfitter_skin = skin
