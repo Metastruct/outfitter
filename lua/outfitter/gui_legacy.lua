@@ -125,10 +125,12 @@ function PANEL:AddOption(description, letter)
 	return n, pnl
 end
 
-function PANEL:SetChecked(n)
+-- silent: only show n as checked (initial state), don't fire OnSelected
+function PANEL:SetChecked(n, silent)
 	for k, v in next, self.radios do
 		v:SetChecked(k == n)
 	end
+	if silent then return end
 	self:OnSelected(n)
 end
 
@@ -205,9 +207,13 @@ function PANEL:OnSelected(part, n)
 end
 
 function PANEL:CreatePanels()
-	-- skin
+	local pl = LocalPlayer()
+	local on_model = pl:GetModel() == self.model
+
+	-- skin (option n is skin n - 1)
 	local r = self:Add("OFLegacyRadioButton")
-	r.OnSelected = function(r, setskin_id)
+	r.OnSelected = function(r, n)
+		local setskin_id = n - 1
 		RunConsoleCommand("outfitter_skin_set", tostring(setskin_id))
 		LocalPlayer().outfitter_skin = setskin_id
 	end
@@ -220,7 +226,8 @@ function PANEL:CreatePanels()
 		r:AddOption(skindata[1][1], tostring(id - 1))
 	end
 
-	r:SetChecked(LocalPlayer().outfitter_skin or 1)
+	local skin = on_model and pl:GetSkin() or (pl.outfitter_skin or 0)
+	r:SetChecked(skin + 1, true)
 
 	local divider = self:Add("EditablePanel")
 	divider:SetSize(1, 16)
@@ -246,7 +253,9 @@ function PANEL:CreatePanels()
 			local n, pnl = r:AddOption(name == "" and "disable" or name, name == "" and "" or n)
 		end
 
-		r:SetChecked((activeBodyGroups[part.name] or 0) + 1)
+		-- show what is actually worn (autowear only restores the bodygroup data, not activeBodyGroups)
+		local current = on_model and pl:GetBodygroup(k - 1) or (activeBodyGroups[part.name] or 0)
+		r:SetChecked(current + 1, true)
 	end
 end
 
@@ -337,12 +346,9 @@ function PANEL:Init()
 				hidegui()
 			else
 				if IsHTTPURL(url) then
-					if AllowedHTTPURL(url) then
+					if CheckOwnHTTPURL(url) then
 						hidegui()
 						UIChoseHTTPGMA(url, true)
-					else
-						chat.AddText(L"outfitter_warnlist")
-						surface.PlaySound "common/warning.wav"
 					end
 				else
 					dbg("Not HTTP URL", url)
@@ -357,7 +363,7 @@ function PANEL:Init()
 			local submit = function()
 				SubmitURL(url, hidegui)
 			end
-			if UrlToWorkshopID(url, true) then
+			if UrlToWorkshopID(url, true) or IsDirectGMAURL(url) then
 				return submit()
 			end
 			if not GetConVar(Tag .. "_debug_cefcheck"):GetBool() then

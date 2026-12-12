@@ -307,7 +307,8 @@ function coFetchWS(wsid, skip_maxsize)
 	maxsz = maxsz * 1000 * 1000
 
 	if maxsz > 0.1 and ((fileinfo.size or 0) - 1024 * 1024) > maxsz then
-		skip_maxsize = skip_maxsize or skip_maxsizes[wsid]
+		-- "Temporarily Unblock & Retry" from the context menu also overrides the size limit
+		skip_maxsize = skip_maxsize or skip_maxsizes[wsid] or IsTemporarilyAllowed(wsid)
 
 		dbg("FetchWS", "MAXSIZE", skip_maxsize and "OVERRIDE" or "", wsid, string.NiceSize(fileinfo.size or 0))
 
@@ -622,7 +623,7 @@ function coPlanWSDependencies(wsid, dependency_manifest)
 	end
 
 	local maxsize = OutfitMaxSize()
-	if maxsize > 0.1 and plan.total_size > maxsize then
+	if maxsize > 0.1 and plan.total_size > maxsize and not IsTemporarilyAllowed(wsid) then
 		return nil, "oversize", plan.total_size
 	end
 

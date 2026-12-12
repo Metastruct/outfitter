@@ -68,6 +68,11 @@ local function RunCEFCodecCheck()
 	end
 end
 
+-- Direct .gma download links are mounted, never shown in a browser, so the CEF codec check does not apply
+function IsDirectGMAURL(url)
+	return IsHTTPURL(url) and (url:lower():match("^[^?#]*") or ""):find("%.gma$") ~= nil
+end
+
 function CheckCEFCodec(cb)
 	if cef_codec_available ~= nil then
 		if cb then cb(cef_codec_available) end
@@ -361,12 +366,9 @@ function PANEL:CreateOutfitPage(page)
 			hidegui()
 		else
 			if IsHTTPURL(url) then
-				if AllowedHTTPURL(url) then
+				if CheckOwnHTTPURL(url) then
 					hidegui()
 					UIChoseHTTPGMA(url, true)
-				else
-					chat.AddText("#outfitter_warnlist")
-					surface.PlaySound "common/warning.wav"
 				end
 			else
 				dbg("Not HTTP URL", url)
@@ -381,7 +383,7 @@ function PANEL:CreateOutfitPage(page)
 		local submit = function()
 			SubmitURL(url, hidegui)
 		end
-		if UrlToWorkshopID(url, true) then
+		if UrlToWorkshopID(url, true) or IsDirectGMAURL(url) then
 			return submit()
 		end
 		if not outfitter_debug_cefcheck:GetBool() then
