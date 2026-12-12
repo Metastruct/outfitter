@@ -1228,11 +1228,26 @@ function coDoAutowear()
 
 	dbg("Autowearing", mdl, "from", wsid, "setbodygroupdata=", setbodygroupdata)
 
-	SetUIFetching(wsid, true)
+	local is_http = IsHTTPURL(wsid)
+	if is_http then
+		-- our own saved choice, so like a URL typed into the GUI (warns if others can't see it)
+		if not CheckOwnHTTPURL(wsid) then return end
+	end
+
+	local fetch_id = is_http and (URLFilename(wsid) or "httpgma:" .. util.CRC(wsid)) or wsid
+	SetUIFetching(fetch_id, true)
 	co.sleep(.5)
-	local path, err, err2 = coFetchWS(wsid)
+	local path, err, err2
+	if is_http then
+		local data
+		data, err, err2 = coFetchGMA(wsid)
+		path = data and data.path
+		if data and not path then err = "nopath" end
+	else
+		path, err, err2 = coFetchWS(wsid)
+	end
 	co.sleep(.2)
-	SetUIFetching(wsid, false, not path and (err and tostring(err) or "FAILED?"))
+	SetUIFetching(fetch_id, false, not path and (err and tostring(err) or "FAILED?"))
 
 	if not path then
 		dbg("coDoAutowear", wsid, "FetchWS failed:", err, err2)
