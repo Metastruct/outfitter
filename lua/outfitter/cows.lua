@@ -915,7 +915,7 @@ function coFetchGMA(download_info, pl, mdl)
 
 	if not ok then
 		dbge("NeedHTTPGMA", "GMABlacklist", download_info, "->", err)
-		return
+		return nil, err or "notgma"
 	end
 
 	local gma_f = file.Open(path, 'rb', 'MOD')
@@ -928,7 +928,7 @@ function coFetchGMA(download_info, pl, mdl)
 			if IsTitleNSFW(http_title or "") then
 				gma_f:Close()
 				dbg("NeedHTTPGMA", "NSFW title", download_info, "->", http_title)
-				return
+				return nil, "blocked title"
 			end
 		end
 		gma_f:Close()
@@ -996,7 +996,7 @@ function coFetchGMA(download_info, pl, mdl)
 			dbg("gma.rebuild_nolua", "No rebuild necessary or possible")
 		else
 			dbge("gma.rebuild_nolua", err, err2)
-			return
+			return nil, "gmarebuild", err
 		end
 	end
 

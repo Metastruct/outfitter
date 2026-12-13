@@ -417,7 +417,14 @@ CWHITE = Color(255, 255, 255, 255)
 CBLACK = Color(0, 0, 0, 0)
 -- Human readable reason strings shared by the outfit choose/autowear paths
 local function DownloadErr(err)
-	return tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr())
+	if err == nil and GetLastMountErr then err = GetLastMountErr() end
+	if err == nil then return L"outfitter_err_unknown" end
+	return tostring(ExplainErrorCode and ExplainErrorCode(err) or err)
+end
+
+-- "Download failed for workshop X" / "Download failed for <url>"
+local function DownloadFailMsg(source, err)
+	return L(IsHTTPURL(source) and "outfitter_dlfailurl" or "outfitter_dlfailws", source, err)
 end
 
 local function ModelsErr(err)
@@ -921,7 +928,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	if not path then
 		dbg("UIChoseWorkshop", wsid, "FetchWS failed:", err, err2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
+		return UIError(DownloadFailMsg(wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -936,7 +943,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then UIOpenGUI() end
-			return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
+			return UIError(DownloadFailMsg(wsid, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -1037,7 +1044,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 	if not data then
 		dbg("UIChoseHTTPGMA", id, "FetchWS failed:", err, err2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_dlfailws", id, DownloadErr(err)))
+		return UIError(DownloadFailMsg(download_info, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -1053,7 +1060,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then UIOpenGUI() end
-			return UIError(L("outfitter_dlfailws", id, DownloadErr(extramodelinfos)))
+			return UIError(DownloadFailMsg(download_info, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -1069,7 +1076,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_parsefail", id, ModelsErr(extramodelinfos)))
+		return UIError(L("outfitter_parsefail", download_info, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
@@ -1251,7 +1258,7 @@ function coDoAutowear()
 
 	if not path then
 		dbg("coDoAutowear", wsid, "FetchWS failed:", err, err2)
-		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
+		return UIError(DownloadFailMsg(wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -1273,7 +1280,7 @@ function coDoAutowear()
 		if not mdls and extramodelinfos == 'notgma' and TestLZMA(path) then
 			local newpath, extramodelinfos = coDecompress(path)
 			if not newpath then
-				return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
+				return UIError(DownloadFailMsg(wsid, DownloadErr(extramodelinfos)))
 			end
 			path = newpath
 

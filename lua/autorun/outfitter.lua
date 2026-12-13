@@ -1,6 +1,6 @@
 --do return end
 --[[
-
+ 
 BUGS
 ====================
 
@@ -32,6 +32,10 @@ ent:SnatchModelInstance()
 
 TODO
 ====================
+	this player uses http gma, you need to allow this manually (one time request).
+	allow http only for friends
+	allow any http url for friends only
+	
 	Check for spectators and do nothing for "models/player.mdl" 
 	Perfmode only disable downloading, allow enforcing
 	
