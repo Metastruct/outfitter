@@ -417,7 +417,14 @@ CWHITE = Color(255, 255, 255, 255)
 CBLACK = Color(0, 0, 0, 0)
 -- Human readable reason strings shared by the outfit choose/autowear paths
 local function DownloadErr(err)
-	return tostring(err ~= nil and tostring(err) or GetLastMountErr and GetLastMountErr())
+	if err == nil and GetLastMountErr then err = GetLastMountErr() end
+	if err == nil then return L"outfitter_err_unknown" end
+	return tostring(ExplainErrorCode and ExplainErrorCode(err) or err)
+end
+
+-- "Download failed for workshop X" / "Download failed for <url>"
+local function DownloadFailMsg(source, err)
+	return L(IsHTTPURL(source) and "outfitter_dlfailurl" or "outfitter_dlfailws", source, err)
 end
 
 local function ModelsErr(err)
@@ -921,7 +928,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 	if not path then
 		dbg("UIChoseWorkshop", wsid, "FetchWS failed:", err, err2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
+		return UIError(DownloadFailMsg(wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -936,7 +943,7 @@ function UIChoseWorkshop(wsid, opengui, review_dependencies)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then UIOpenGUI() end
-			return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
+			return UIError(DownloadFailMsg(wsid, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -1037,7 +1044,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 	if not data then
 		dbg("UIChoseHTTPGMA", id, "FetchWS failed:", err, err2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_dlfailws", id, DownloadErr(err)))
+		return UIError(DownloadFailMsg(download_info, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -1053,7 +1060,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 		local newpath, extramodelinfos = coDecompress(path)
 		if not newpath then
 			if opengui then UIOpenGUI() end
-			return UIError(L("outfitter_dlfailws", id, DownloadErr(extramodelinfos)))
+			return UIError(DownloadFailMsg(download_info, DownloadErr(extramodelinfos)))
 		end
 		path = newpath
 
@@ -1069,7 +1076,7 @@ function UIChoseHTTPGMA(download_info, opengui)
 		'[Outfitter] ' .. ModelsErr(extramodelinfos),
 			NOTIFY_ERROR, 2)
 		if opengui then UIOpenGUI() end
-		return UIError(L("outfitter_parsefail", id, ModelsErr(extramodelinfos)))
+		return UIError(L("outfitter_parsefail", download_info, ModelsErr(extramodelinfos)))
 	end
 
 	local ok, err = GMABlacklist(path)
@@ -1228,15 +1235,30 @@ function coDoAutowear()
 
 	dbg("Autowearing", mdl, "from", wsid, "setbodygroupdata=", setbodygroupdata)
 
-	SetUIFetching(wsid, true)
+	local is_http = IsHTTPURL(wsid)
+	if is_http then
+		-- our own saved choice, so like a URL typed into the GUI (warns if others can't see it)
+		if not CheckOwnHTTPURL(wsid) then return end
+	end
+
+	local fetch_id = is_http and (URLFilename(wsid) or "httpgma:" .. util.CRC(wsid)) or wsid
+	SetUIFetching(fetch_id, true)
 	co.sleep(.5)
-	local path, err, err2 = coFetchWS(wsid)
+	local path, err, err2
+	if is_http then
+		local data
+		data, err, err2 = coFetchGMA(wsid)
+		path = data and data.path
+		if data and not path then err = "nopath" end
+	else
+		path, err, err2 = coFetchWS(wsid)
+	end
 	co.sleep(.2)
-	SetUIFetching(wsid, false, not path and (err and tostring(err) or "FAILED?"))
+	SetUIFetching(fetch_id, false, not path and (err and tostring(err) or "FAILED?"))
 
 	if not path then
 		dbg("coDoAutowear", wsid, "FetchWS failed:", err, err2)
-		return UIError(L("outfitter_dlfailws", wsid, DownloadErr(err)))
+		return UIError(DownloadFailMsg(wsid, DownloadErr(err)))
 	end
 	co.sleep(.2)
 
@@ -1258,7 +1280,7 @@ function coDoAutowear()
 		if not mdls and extramodelinfos == 'notgma' and TestLZMA(path) then
 			local newpath, extramodelinfos = coDecompress(path)
 			if not newpath then
-				return UIError(L("outfitter_dlfailws", wsid, DownloadErr(extramodelinfos)))
+				return UIError(DownloadFailMsg(wsid, DownloadErr(extramodelinfos)))
 			end
 			path = newpath
 
@@ -1328,6 +1350,10 @@ function coDoAutowear()
 	if setbodygroupdata and setbodygroupdata ~= 0 then
 		dbg("SetBodyGroupData", setbodygroupdata)
 		LocalPlayer():SetBodyGroupData(setbodygroupdata)
+	end
+	if istable(bodygroup) then
+		-- what outfitter_bodygroups_set would have left behind; SetAutowear saves it again
+		LocalPlayer().outfitter_bodygroups = bodygroup
 	end
 	if skin then
 		skin = tonumber(skin or 0) or 0

@@ -317,7 +317,7 @@ function AcquireAssets(download_info, pl, mdl, dependency_manifest)
 		return NeedWS(download_info, pl, mdl, dependency_manifest)
 	end
 	if IsHTTPURL(download_info) then
-		if AllowedHTTPURL(download_info) then
+		if AllowedHTTPURLFor(download_info, pl) then
 			return NeedHTTPGMA(download_info, pl, mdl)
 		else
 			return nil, 'URL not allowed: ' .. tostring(download_info)

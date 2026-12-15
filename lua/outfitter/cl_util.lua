@@ -295,7 +295,7 @@ do
 	end
 
 	-- Session-only bypasses for specific workshop items ("temporarily unblock").
-	-- These only skip the local title blocklist; the NSFW/content rating filter still applies.
+	-- These skip the local title blocklist and the outfitter_maxsize limit; the NSFW/content rating filter still applies.
 	local temporary_allows = {}
 
 	function TemporarilyAllowWS(wsid)
@@ -485,14 +485,48 @@ do
 end
 do
 	local outfitter_allow_unsafe_http = CreateClientConVar("outfitter_allow_unsafe_http", "0", true, false, "Load outfits from untrusted URLs (may leak IP)")
-	function AllowedHTTPURL(url, bypass_can_download)
-		if not CanDownloadViaHTTP() and bypass_can_download ~= true then return false end
+	-- quiet: just answer, without gurl's chat message (for URLs the user is about to wear anyway)
+	function AllowedHTTPURL(url, bypass_can_download, quiet)
+		if not CanDownloadViaHTTP() and bypass_can_download ~= true then return false, "http disabled" end
 		if outfitter_allow_unsafe_http:GetBool() then return true end
 		if _G.gurl and _G.gurl.check_url_easy then
+			if quiet and _G.gurl.check_url then
+				return _G.gurl.check_url(url)
+			end
 			return _G.gurl.check_url_easy(url)
 		end
-		chat.AddText(Color(255, 100, 0), "[outfitter] ", Color(255, 255, 255), "URL blocked. Enable outfitter_allow_unsafe_http or install the gurl addon.")
+		if not quiet then
+			chat.AddText(Color(255, 100, 0), "[outfitter] ", Color(255, 255, 255), "URL blocked. Enable outfitter_allow_unsafe_http or install the gurl addon.")
+		end
 		return false
+	end
+
+	-- URLs the user typed in themselves this session: they may wear these even when
+	-- the URL is not on the allowed list (other players will still refuse them).
+	local own_urls = {}
+	function AllowHTTPURLForSelf(url)
+		own_urls[url] = true
+	end
+
+	function AllowedHTTPURLFor(url, pl)
+		if pl == LocalPlayer() and own_urls[url] and CanDownloadViaHTTP() then return true end
+		return AllowedHTTPURL(url)
+	end
+
+	-- Called when the user enters a URL in the GUI. Returns whether to go ahead and wear it.
+	function CheckOwnHTTPURL(url)
+		local allowed, why = AllowedHTTPURL(url, nil, true)
+		if not allowed and why == "http disabled" then
+			surface.PlaySound "common/warning.wav"
+			chat.AddText(Color(255, 100, 0), "[Outfitter] ", Color(255, 255, 255), L"outfitter_warnlist_nohttp")
+			return false
+		end
+		if not allowed then
+			local domain = (url:match("^%w-://(.+)") or url):match("^([^/]+)") or url
+			chat.AddText(Color(255, 100, 0), "[Outfitter] ", Color(255, 255, 255), L("outfitter_warnlist_others", domain, "https://github.com/Metastruct/outfitter/#http-url-feature"))
+		end
+		AllowHTTPURLForSelf(url)
+		return true
 	end
 
 	function AddHTTPWhitelist(str, strtype)
