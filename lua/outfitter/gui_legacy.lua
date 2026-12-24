@@ -709,16 +709,15 @@ function PANEL:Init()
 	check:DockMargin(1, 4, 1, 1)
 
 	hr()
-	local check = AddS("DCheckBoxLabel")
-	check:SetConVar(Tag .. "_allow_http_test")
-	check:SetText("#outfitter_outsidews")
-	check:SetTooltip [[#outfitter_outsidewstip]]
-	check:SizeToContents()
+	local label = AddS("DLabel")
+	label:SetText("#outfitter_httpwarn_title")
+	label:SetDark(true)
+	label:SizeToContents()
+	label:DockMargin(1, 4, 1, 1)
 
-	check:DockMargin(1, 4, 1, 1)
-
-
-
+	local combo = AddS("DComboBox")
+	SetupHTTPModeCombo(combo)
+	combo:DockMargin(1, 1, 1, 1)
 
 	local check = AddS("DCheckBoxLabel")
 	check:SetConVar(Tag .. "_allow_unsafe_http")

@@ -34,8 +34,6 @@ removed from the Workshop.
 
 ## HTTP outfits
 
-- This player uses an HTTP GMA, you need to allow this manually (one time request).
-- Allow HTTP only for friends.
 - Allow any HTTP URL for friends only.
 
 ## Download inhibiting
