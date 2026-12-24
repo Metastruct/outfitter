@@ -56,6 +56,21 @@ Outfitter now supports downloading outfits directly from HTTP URLs in addition t
 - OneDrive (`onedrive.live.com`)
 - GitHub (`github.com` blob → raw)
 
+Whose HTTP outfits get downloaded is set with `outfitter_allow_http`, or in the settings under
+"Links from outside the workshop":
+
+- **Everyone** (default)
+- **Friends only**
+- **Manual**: nothing is downloaded by itself. Hold C, right-click a player and pick
+  Outfitter → "Download outfit from ...". This also works for non-friends in friends only mode.
+
+Only sites on the [gurl](https://github.com/Metastruct/gurl) allowlist are used, also for manual
+downloads, unless `outfitter_allow_unsafe_http` is on. URLs you enter yourself always work for you.
+
+Before the first automatic HTTP download ever, a notice on the HUD counts down from 15 seconds.
+Pressing ESC during it switches to manual. The countdown only runs while you are playing: it pauses
+when the game is not focused, the menu is open, or there has been no input for 5 seconds.
+
 
 ## Amalgamation Build
 
@@ -82,7 +97,7 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_extra_safe_downloading` | `0` | Extra safe / paranoid download mode |
 | `nsfw` | `1` | Allow NSFW content (Steam text filter can still block) |
 | `outfitter_download_strip_lua` | `1` | Strip Lua files from downloaded GMAs (exploit protection) |
-| `outfitter_allow_http_test` | `0` | Allow HTTP downloads from outside workshop (UNSAFE) |
+| `outfitter_allow_http` | `1` | Whose outfits to download from [outside the Workshop](#http-url-feature): `0` = manual, `1` = everyone, `2` = friends only |
 | `outfitter_allow_unsafe_http` | `0` | Load outfits from untrusted URLs (may leak IP) |
 | `outfitter_unsafe` | `0` | Remove some outfit checks (not saved, for self only) |
 | `outfitter_friendsonly` | `0` | Block outfits from non-friends |
@@ -119,6 +134,8 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_skin_set` | Set skin number |
 | `outfitter_camera_toggle` | Toggle thirdperson camera |
 | `outfitter_testmode` | (Admin) Spawn bots with test outfits |
+| `outfitter_status` | Each player's outfit. Client: worn / loading / error / rejected / dormant / too far, with the reason, visible players first, then by distance. Server console (or admins): what each player has networked, players with an outfit first, then by user ID |
+| `outfitter_dump` | `outfitter_status` with per-player details (original model, skin, bodygroups, load state), plus the crash blacklist, autowear, blocklist and history |
 
 ### Outfits set by the server
 

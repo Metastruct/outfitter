@@ -667,7 +667,7 @@ function PANEL:CreateSettingsPage(page)
 	Check(downloads, "#outfitter_dlnotif", Tag .. "_download_notifications", "#outfitter_dlnotiftip")
 
 	local links = Form("#outfitter_set_links", false)
-	Check(links, "#outfitter_outsidews", Tag .. "_allow_http_test", "#outfitter_outsidewstip")
+	SetupHTTPModeCombo((links:ComboBox("#outfitter_http_mode", Tag .. "_allow_http")))
 	Check(links, "#outfitter_untrustedurl", Tag .. "_allow_unsafe_http", "#outfitter_untrustedurltip")
 
 	local troubleshooting = Form("#outfitter_set_troubleshooting", false)

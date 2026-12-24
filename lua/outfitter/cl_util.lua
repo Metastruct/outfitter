@@ -420,6 +420,15 @@ do
 		if err == 'disabled' then
 			return L"outfitter_err_disabled"
 		end
+		if err == 'http-manual' or err == 'http-warning' then
+			return L"outfitter_err_http_manual"
+		end
+		if err == 'http-friends' then
+			return L"outfitter_err_http_friends"
+		end
+		if err == 'http-untrusted' then
+			return L("outfitter_err_http_untrusted", URLDomain(tostring(download_path)))
+		end
 		return err
 	end
 end
@@ -478,27 +487,77 @@ do
 end
 
 do
-	local outfitter_allow_http = CreateClientConVar("outfitter_allow_http_test", "0", true, false, "Allow HTTP downloads from outside workshop (UNSAFE)")
-	function CanDownloadViaHTTP()
-		return outfitter_allow_http:GetBool()
-	end
-end
-do
+	-- Whose outfits may be downloaded from HTTP URLs without asking.
+	-- Manual: only when picked from the player's right-click menu (api.retry_outfit).
+	local MANUAL, EVERYONE, FRIENDS = 0, 1, 2
+	local outfitter_allow_http = CreateClientConVar("outfitter_allow_http", tostring(EVERYONE), true, false,
+		"Download outfits from outside the Workshop: 0 = manually (right-click a player), 1 = everyone's, 2 = friends' only", 0, 2)
 	local outfitter_allow_unsafe_http = CreateClientConVar("outfitter_allow_unsafe_http", "0", true, false, "Load outfits from untrusted URLs (may leak IP)")
-	-- quiet: just answer, without gurl's chat message (for URLs the user is about to wear anyway)
-	function AllowedHTTPURL(url, bypass_can_download, quiet)
-		if not CanDownloadViaHTTP() and bypass_can_download ~= true then return false, "http disabled" end
-		if outfitter_allow_unsafe_http:GetBool() then return true end
-		if _G.gurl and _G.gurl.check_url_easy then
-			if quiet and _G.gurl.check_url then
-				return _G.gurl.check_url(url)
+
+	-- The first automatic HTTP download ever waits for ShowHTTPWarning (cl_hud.lua)
+	local warned_key = Tag .. '_http_warned'
+	local warned = util.GetPData("0", warned_key) == "1"
+
+	function HTTPWarningShown()
+		return warned
+	end
+
+	function SetHTTPWarningShown(shown)
+		warned = shown ~= false
+		if warned then
+			util.SetPData("0", warned_key, "1")
+		else
+			util.RemovePData("0", warned_key)
+		end
+	end
+
+	function SetHTTPManual()
+		outfitter_allow_http:SetInt(MANUAL)
+	end
+
+	function AllowsUntrustedURLs()
+		return outfitter_allow_unsafe_http:GetBool()
+	end
+
+	cvars.AddChangeCallback("outfitter_allow_http", function()
+		-- whoever changes this knows what it does
+		SetHTTPWarningShown()
+		RetryHTTPPlayers()
+	end, Tag)
+
+	cvars.AddChangeCallback("outfitter_allow_unsafe_http", function(_, _, new)
+		if tobool(new) then RetryHTTPPlayers() end
+	end, Tag)
+
+	-- Fills a DComboBox with the outfitter_allow_http choices
+	function SetupHTTPModeCombo(combo)
+		combo:SetSortItems(false)
+		combo:SetTooltip("#outfitter_http_modetip")
+		combo.OnSelect = function(_, _, _, data)
+			outfitter_allow_http:SetInt(tonumber(data))
+			-- picking the current value again is an answer to the first download warning, too
+			if not warned then
+				SetHTTPWarningShown()
+				RetryHTTPPlayers()
 			end
-			return _G.gurl.check_url_easy(url)
 		end
-		if not quiet then
-			chat.AddText(Color(255, 100, 0), "[outfitter] ", Color(255, 255, 255), "URL blocked. Enable outfitter_allow_unsafe_http or install the gurl addon.")
+		combo:AddChoice("#outfitter_http_everyone", tostring(EVERYONE), nil, "icon16/world.png")
+		combo:AddChoice("#outfitter_http_friends", tostring(FRIENDS), nil, "icon16/group.png")
+		combo:AddChoice("#outfitter_http_manual", tostring(MANUAL), nil, "icon16/mouse.png")
+		combo:SetConVar("outfitter_allow_http")
+	end
+
+	function URLDomain(url)
+		return (url:match("^%w-://(.+)") or url):match("^([^/]+)") or url
+	end
+
+	-- Is the URL on a trusted download site (or are untrusted ones allowed)?
+	function AllowedHTTPURL(url)
+		if outfitter_allow_unsafe_http:GetBool() then return true end
+		if _G.gurl and _G.gurl.check_url then
+			return _G.gurl.check_url(url)
 		end
-		return false
+		return false, "gurl addon missing"
 	end
 
 	-- URLs the user typed in themselves this session: they may wear these even when
@@ -508,22 +567,60 @@ do
 		own_urls[url] = true
 	end
 
+	-- URLs picked from a player's right-click menu this session. Still have to be on a trusted site.
+	local manual_urls = {}
+	function AllowHTTPURLManually(url)
+		manual_urls[url] = true
+	end
+
+	-- Returns true, or false and an error code for ExplainErrorCode
 	function AllowedHTTPURLFor(url, pl)
-		if pl == LocalPlayer() and own_urls[url] and CanDownloadViaHTTP() then return true end
-		return AllowedHTTPURL(url)
+		local is_me = pl == LocalPlayer()
+		if is_me and own_urls[url] then return true end
+
+		if not AllowedHTTPURL(url) then return false, "http-untrusted" end
+		if manual_urls[url] then return true end
+
+		local mode = outfitter_allow_http:GetInt()
+		if mode == MANUAL then return false, "http-manual" end
+		if mode == FRIENDS and not is_me and not IsFriend(pl) then return false, "http-friends" end
+
+		if not warned then
+			ShowHTTPWarning()
+			return false, "http-warning"
+		end
+
+		return true
+	end
+
+	-- Would downloading it manually help?
+	function IsHTTPManualError(err)
+		return err == "http-manual" or err == "http-friends" or err == "http-warning"
+	end
+
+	-- The settings changed: try the outfits they were blocking again
+	function RetryHTTPPlayers()
+		for _, pl in player.Iterator() do
+			local last = pl.outfitter_last_error
+			if last and (IsHTTPManualError(last.error) or last.error == "http-untrusted") then
+				if pl == LocalPlayer() then
+					local mdl, download_info, skin, bodygroups = pl:OutfitInfo()
+					if mdl then
+						OnChangeOutfit(pl, mdl, download_info, skin, bodygroups, pl:OutfitDependencyManifest())
+					end
+				else
+					pl.outfitter_nvar = nil
+					OnPlayerVisible(pl)
+				end
+			end
+		end
 	end
 
 	-- Called when the user enters a URL in the GUI. Returns whether to go ahead and wear it.
+	-- Their own choice, so this works no matter whose outfits outfitter_allow_http lets through.
 	function CheckOwnHTTPURL(url)
-		local allowed, why = AllowedHTTPURL(url, nil, true)
-		if not allowed and why == "http disabled" then
-			surface.PlaySound "common/warning.wav"
-			chat.AddText(Color(255, 100, 0), "[Outfitter] ", Color(255, 255, 255), L"outfitter_warnlist_nohttp")
-			return false
-		end
-		if not allowed then
-			local domain = (url:match("^%w-://(.+)") or url):match("^([^/]+)") or url
-			chat.AddText(Color(255, 100, 0), "[Outfitter] ", Color(255, 255, 255), L("outfitter_warnlist_others", domain, "https://github.com/Metastruct/outfitter/#http-url-feature"))
+		if not AllowedHTTPURL(url) then
+			chat.AddText(Color(255, 100, 0), "[Outfitter] ", Color(255, 255, 255), L("outfitter_warnlist_others", URLDomain(url), "https://github.com/Metastruct/outfitter/#http-url-feature"))
 		end
 		AllowHTTPURLForSelf(url)
 		return true
@@ -584,16 +681,16 @@ do
 	end)
 
 
-	function IsFriendly(pl)
-		if not outfitter_friendsonly:GetBool() then return true end
-
+	function IsFriend(pl)
 		if pl.IsFriend then
 			return LocalPlayer():IsFriend(pl)
 		end
 
-		local fs = pl:GetFriendStatus()
-		if fs == "friend" then return true end
-		return false
+		return pl:GetFriendStatus() == "friend"
+	end
+
+	function IsFriendly(pl)
+		return not outfitter_friendsonly:GetBool() or IsFriend(pl)
 	end
 end
 
@@ -1378,34 +1475,26 @@ concommand.Add("outfitter_camera_toggle",
 	nil, "Toggle thirdperson camera")
 
 concommand.Add("outfitter_dump", function()
-	local COL_PLAYER = Color(255, 200, 100)
 	local COL_INFO = Color(180, 180, 180)
 	local COL_SECTION = Color(130, 200, 255)
 	local COL_VALUE = Color(200, 255, 200)
 	local COL_NONE = Color(140, 140, 140)
 	local COL_KEY = Color(200, 200, 200)
 
---[[TODO: Add 
-	local key = util.GetPData("0", CrashingTagk, false)
-	if not key or key == "" then return end
-	local val = util.GetPData("0", CrashingTagv, "")
-	
-	Model: GetModel or original_model
-	Outfi: OutfitInfo if exists
-	 - skin
-	 - bodygroup table
-	 - etc
-	]]
+	if PrintPlayerStatus then
+		PrintPlayerStatus(true)
+	end
 
-	MsgC(COL_SECTION, "\n=== Players ===\n")
-	for i, pl in ipairs(player.GetAll()) do
-		local mdl, download_path, skin, bodygroups = pl:OutfitInfo()
-		MsgC(COL_PLAYER, string.format("[%d] %s\n", pl:UserID(), pl:Nick()))
-		MsgC(COL_KEY, "  original_model = ")
-		MsgC(COL_INFO, pl.original_model or "nil\n")
-		MsgC(COL_KEY, "  OutfitInfo: ")
-		MsgC(COL_INFO, string.format("mdl=%s, download_path=%s, skin=%s, bodygroups=%s\n",
-			tostring(mdl), tostring(download_path), tostring(skin), tostring(bodygroups or {})))
+	MsgC(COL_SECTION, "\n=== Crash blacklist ===\n")
+	local crashlist = GetCrashList and GetCrashList()
+	if crashlist and next(crashlist) then
+		for key, vals in pairs(crashlist) do
+			for val in pairs(istable(vals) and vals or {}) do
+				MsgC(COL_INFO, tostring(key), " ", tostring(val), "\n")
+			end
+		end
+	else
+		MsgC(COL_NONE, "none\n")
 	end
 
 	MsgC(COL_SECTION, "\n=== Autoload ===\n")
