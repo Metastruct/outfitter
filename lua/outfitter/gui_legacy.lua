@@ -727,6 +727,13 @@ function PANEL:Init()
 
 	check:DockMargin(1, 4, 1, 1)
 
+	local check = AddS("DButton")
+	check:SetText("#outfitter_compress")
+	check:SetTooltip("#outfitter_compresstip")
+	check:SetImage 'icon16/compress.png'
+	check:DockMargin(1, 4, 1, 1)
+	check.DoClick = UIOpenCompressMenu
+
 	hr()
 
 	local debug = AddS("DCheckBoxLabel")

@@ -67,6 +67,15 @@ Whose HTTP outfits get downloaded is set with `outfitter_allow_http`, or in the 
 Only sites on the [gurl](https://github.com/Metastruct/gurl) allowlist are used, also for manual
 downloads, unless `outfitter_allow_unsafe_http` is on. URLs you enter yourself always work for you.
 
+GMA files are not compressed, so the URL can also point to an LZMA-compressed one, which Outfitter
+unpacks after downloading. Outfits often shrink to less than half. To make one, put your .gma in
+`garrysmod/data` and use "Compress a GMA for sharing" in the settings (or `outfitter_compress <file>`),
+then upload the file from `garrysmod/data/outfitter_compressed`. The unpacked size also has to fit in
+`outfitter_maxsize`. Players with an older Outfitter can't load compressed outfits.
+
+Files compressed with other tools work if they are in the `.lzma` format (not `.xz` or `.7z`) and have
+the unpacked size in the header, which `xz --format=lzma` leaves out.
+
 Before the first automatic HTTP download ever, a notice on the HUD counts down from 15 seconds.
 Pressing ESC during it switches to manual. The countdown only runs while you are playing: it pauses
 when the game is not focused, the menu is open, or there has been no input for 5 seconds.
@@ -132,6 +141,7 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 | `outfitter_bodygroups_list` | List bodygroups for current/specified model |
 | `outfitter_bodygroups_set` | Set bodygroups (e.g. `HeadAttachment=0,Backpack=2`) |
 | `outfitter_skin_set` | Set skin number |
+| `outfitter_compress` | Make a compressed copy of a .gma in `garrysmod/data` for [sharing it by URL](#http-url-feature) |
 | `outfitter_camera_toggle` | Toggle thirdperson camera |
 | `outfitter_testmode` | (Admin) Spawn bots with test outfits |
 | `outfitter_status` | Each player's outfit. Client: worn / loading / error / rejected / dormant / too far, with the reason, visible players first, then by distance. Server console (or admins): what each player has networked, players with an outfit first, then by user ID |
