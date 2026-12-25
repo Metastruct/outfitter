@@ -390,6 +390,12 @@ do
 		if err == 'notgma' then
 			return L"outfitter_err_notgma"
 		end
+		if err == 'decompress' then
+			return L"outfitter_err_decompress"
+		end
+		if err == 'lzma-nosize' then
+			return L"outfitter_err_lzma_nosize"
+		end
 		if err == 'gma-parse' then
 			return L"outfitter_err_gma_parse"
 		end
@@ -938,7 +944,10 @@ hook.Add("PlayerTick", Tag, function(p)
 	recursing = false
 end)
 
-function TestLZMA(fpath)
+local MAX_LZMA_SIZE = 1024 * 1024 * 512
+
+-- Unpacked size of an LZMA file (what util.Compress makes), or nil and an error code
+function LZMASize(fpath)
 	-- if IsUGCFilePath(fpath) -- TODO
 
 	local f = file.Open(fpath, 'rb', 'MOD')
@@ -950,17 +959,28 @@ function TestLZMA(fpath)
 	local dat = f:Read(14)
 	f:Close()
 
-	if not dat or #dat < 14 then return false, 'size' end
+	if not dat or #dat < 14 then return nil, 'notlzma' end
 
-	local decompressed_size, dict_size, props = util.DecompressInfo(dat)
-	if not decompressed_size then return decompressed_size, dict end
-	if decompressed_size > 1024 * 1024 * 512 then
+	-- Tools that stream their output (xz, 7-Zip with stdin) leave the size out, but util.Decompress needs it
+	if dat:sub(6, 13) == ("\255"):rep(8) and dat:byte(1) < 225 then
+		return nil, 'lzma-nosize'
+	end
+
+	local decompressed_size = util.DecompressInfo(dat)
+	if not decompressed_size or decompressed_size <= 0 then return nil, 'notlzma' end
+	if decompressed_size > MAX_LZMA_SIZE then
 		return nil, 'oversize'
 	end
 
 	--TODO: Check 2^n and 2^n + 2^(n-1)
 	-- https://svn.python.org/projects/external/xz-5.0.3/doc/lzma-file-format.txt
 
+	return decompressed_size
+end
+
+function TestLZMA(fpath)
+	local size, err = LZMASize(fpath)
+	if not size then return false, err end
 	return true
 end
 

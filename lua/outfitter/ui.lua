@@ -1377,6 +1377,103 @@ function UIWarnDownloadFailures(wsid)
 	end
 end
 
+-- compressing a .gma for sharing it by URL --
+
+local COMPRESS_ERRORS = {
+	compressed = "outfitter_err_compressed",
+	compress = "outfitter_err_compress",
+	filewrite = "outfitter_err_filewrite",
+	file = "outfitter_err_openfile",
+}
+
+local compressing
+
+-- path: a .gma in garrysmod/ or garrysmod/data/, name: file name for the copy, taken from path if missing
+function UICompressGMA(path, name)
+	if compressing then return end
+
+	path = path:Trim():gsub("\\", "/")
+	if file.Exists(path, 'DATA') then path = "data/" .. path end
+
+	name = (name or path):gsub("[?#].*$", ""):match("([^/]*)$"):lower()
+	name = name:gsub("%.gma$", ""):gsub("%.dat$", "")
+	local safe_name = name:gsub("[^%w_%-]+", "_")
+	-- different names can end up the same, don't let their copies overwrite each other
+	if safe_name ~= name or name == "" then safe_name = safe_name .. "_" .. util.CRC(name) end
+	name = safe_name
+
+	compressing = true
+	co(function()
+		UIMsg(L("outfitter_compress_busy", name .. ".gma"))
+		co.sleep(.5) -- let the message show before the freeze
+
+		local ok, out, size, compressed_size = pcall(coCompressGMA, path, name)
+		compressing = false
+
+		if not ok then
+			ErrorNoHalt("[Outfitter] ", tostring(out), "\n")
+			return UIError(L("outfitter_compress_fail", path, L"outfitter_err_compress"))
+		end
+
+		if not out then
+			local phrase = COMPRESS_ERRORS[size]
+			return UIError(L("outfitter_compress_fail", path, phrase and L(phrase) or ExplainErrorCode(size)))
+		end
+
+		UIMsg(L("outfitter_compress_done", string.NiceSize(size), string.NiceSize(compressed_size), "garrysmod/" .. out))
+
+		local limit = OutfitDefaultMaxSize()
+		if size > limit then
+			UIMsg(L("outfitter_ws_overdefault", NiceLimitSize(limit)))
+		end
+	end)
+end
+
+-- Lists what can be compressed: the HTTP outfit being worn and every .gma in garrysmod/data/
+function UIOpenCompressMenu()
+	local menu = DermaMenu()
+
+	local current = api.get_current()
+	local url = current and current.download_path
+	local downloaded = url and GetDownloadedHTTPGMA(url)
+	if downloaded then
+		menu:AddOption(L("outfitter_compress_current", ((URLFilename(url) or url):gsub("[?#].*$", ""))), function()
+			UICompressGMA(downloaded, url)
+		end):SetImage("icon16/user_green.png")
+		menu:AddSpacer()
+	end
+
+	local files = file.Find("*.gma", "DATA")
+	for _, name in ipairs(files or {}) do
+		menu:AddOption(("%s (%s)"):format(name, string.NiceSize(file.Size(name, "DATA"))), function()
+			UICompressGMA(name)
+		end):SetImage("icon16/package.png")
+	end
+
+	if not files or not files[1] then
+		menu:AddOption("#outfitter_compress_nofiles"):SetEnabled(false)
+	end
+
+	menu:Open()
+end
+
+concommand.Add(Tag .. '_compress', function(_, _, args, line)
+	local path = args[2] and line or args[1]
+	if not path or path == "" then
+		return UIError(L"outfitter_compresstip")
+	end
+	UICompressGMA(path)
+end, function(cmd, line)
+	local typed = line:Trim():gsub('"', ""):lower()
+	local options = {}
+	for _, name in ipairs(file.Find("*.gma", "DATA") or {}) do
+		if name:lower():StartsWith(typed) then
+			options[#options + 1] = ('%s "%s"'):format(cmd, name)
+		end
+	end
+	return options
+end, "Make a compressed copy of a .gma in garrysmod/data for sharing it by URL")
+
 -- entry points shared by all GUIs --
 
 if not NOUI then

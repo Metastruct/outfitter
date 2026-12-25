@@ -669,6 +669,7 @@ function PANEL:CreateSettingsPage(page)
 	local links = Form("#outfitter_set_links", false)
 	SetupHTTPModeCombo((links:ComboBox("#outfitter_http_mode", Tag .. "_allow_http")))
 	Check(links, "#outfitter_untrustedurl", Tag .. "_allow_unsafe_http", "#outfitter_untrustedurltip")
+	FixButton(links, "#outfitter_compress", 'icon16/compress.png', UIOpenCompressMenu):SetTooltip("#outfitter_compresstip")
 
 	local troubleshooting = Form("#outfitter_set_troubleshooting", false)
 	FixButton(troubleshooting, "#outfitter_fixlplyanim", 'icon16/transmit_error.png', function()
