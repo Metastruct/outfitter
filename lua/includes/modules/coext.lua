@@ -416,12 +416,6 @@ function player.HasDisconnected(userid)
 	return disconnected[userid] or false
 end
 
-local localplayer
-local OnLocalPlayer = util.OnLocalPlayer or function() end
-OnLocalPlayer(function(ent)
-	localplayer = ent or LocalPlayer()
-end)
-
 function co.wait_player(pl) -- or player
 	
 	if pl and pl:IsValid() then return true end
@@ -429,17 +423,11 @@ function co.wait_player(pl) -- or player
 	assert(pl~=NULL)
 	
 	if not pl then
-		if not localplayer then
-			while not localplayer do
-				co.waittick() -- TODO: hack
-				localplayer = localplayer or (LocalPlayer():IsValid() and LocalPlayer())
-			end
-			pl = localplayer
-			local userid = pl:UserID()
-			pl_to_userid[pl]=userid
-		else
-			return nil,"invalidplayer"
+		-- Do not wait for NetworkEntityCreated: it may already have been called, and we would wait forever
+		while not LocalPlayer():IsValid() do
+			co.waittick()
 		end
+		return true
 	end
 	
 	local userid = pl_to_userid[pl]

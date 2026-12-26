@@ -86,10 +86,16 @@ end)
 
 local Entity = FindMetaTable "Entity"
 local Tag = 'EntityShouldTransmit'
-local function OnShouldTransmit(ent, should, special, entlist)
-	--TODO: remove
-	Msg("[ShouldTransmit] ")
-	print(ent, should and "IN" or "OUT", should and special and "FIRST" or (not should and special and "LAST") or "")
+
+-- hooked[class][ent] = true for entities which are in PVS and have been told so
+local hooked = {  }
+function ents.GetTransmitList()
+	return hooked
+end
+
+-- Calls ENT:OnShouldTransmit(transmitting, firstlast, entlist), once per change.
+-- firstlast: this is the first one of the class to enter PVS / the last one to leave it
+local function OnShouldTransmit(ent, should, firstlast, entlist)
 	local f = ent.OnShouldTransmit
 	if not f then
 		return
@@ -98,45 +104,58 @@ local function OnShouldTransmit(ent, should, special, entlist)
 	return f(ent, should, firstlast, entlist)
 end
 
-local hooked = {  }
-function ents.GetTransmitList()
-	return hooked
+local function Entered(ent, entlist)
+	if entlist[ent] then
+		return
+	end
+
+	local is_first = not next(entlist)
+	entlist[ent] = true
+	OnShouldTransmit(ent, true, is_first, entlist)
 end
 
-function ents.HookShouldTransmit(class)
-	assert(class and #class > 0 and class ~= "player", "invalid class")
-	local tbl = scripted_ents.GetStored(class)
-	assert(tbl, "class not found (is it an engine class?)")
-	local t = hooked[class]
-	if not t then
-		t = {  }
+local function Left(ent, entlist)
+	if not entlist[ent] then
+		return
+	end
+
+	entlist[ent] = nil
+	local is_last = not next(entlist)
+	OnShouldTransmit(ent, false, is_last, entlist)
+end
+
+-- For entities which are in PVS already, or are just being created.
+-- Delayed, as this is wanted from ENT:Initialize, which should finish first.
+local function FindExisting(class)
+	timer.Simple(0, function()
+		local entlist = hooked[class]
 		for k, v in next, ents.FindByClass(class) do
 			if not v:IsDormant() then
-				t[v] = true
-				print("HOOKING", v)
+				Entered(v, entlist)
 			end
 
 		end
 
+	end)
+end
+
+function ents.HookShouldTransmit(class)
+	assert(class and #class > 0 and class ~= "player", "invalid class")
+	assert(scripted_ents.GetStored(class), "class not found (is it an engine class?)")
+	local t = hooked[class]
+	if not t then
+		t = {  }
 		hooked[class] = t
+		FindExisting(class)
 	end
 
 	return t
 end
 
 function Entity:HookShouldTransmit()
-	ents.HookShouldTransmit(self:GetClass())
+	return ents.HookShouldTransmit(self:GetClass())
 end
 
-local function assert(ok,...)
-	if not ok then
-		ErrorNoHalt(addn(...))
-	end
-
-	return ok
-end
-
-local prevclass
 hook.Add("NotifyShouldTransmit", Tag, function(ent, inside)
 	local class = ent:GetClass()
 	local entlist = hooked[class]
@@ -144,28 +163,29 @@ hook.Add("NotifyShouldTransmit", Tag, function(ent, inside)
 		return
 	end
 
-	if inside then
-		local is_first = not next(entlist)
-		entlist[ent] = true
-		OnShouldTransmit(ent, true, is_first, entlist)
+	if not inside then
+		Left(ent, entlist)
+	elseif ent.OnShouldTransmit then
+		Entered(ent, entlist)
 	else
-		assert(entlist[ent], ent, "missing")
-		entlist[ent] = nil
-		local is_last = not next(entlist)
-		OnShouldTransmit(ent, false, is_last, entlist)
+		-- a new entity does not have its functions yet
+		FindExisting(class)
 	end
 
 end)
-hook.Add("EntityRemoved", Tag, function(ent)
+hook.Add("EntityRemoved", Tag, function(ent, fullupdate)
 	local class = ent:GetClass()
 	local entlist = hooked[class]
 	if not entlist then
 		return
 	end
 
-	entlist[ent] = nil
-	local is_last = not next(entlist)
-	OnShouldTransmit(ent, false, is_last, entlist)
+	Left(ent, entlist)
+	-- it may still be there after a full update
+	if fullupdate then
+		FindExisting(class)
+	end
+
 end)
 
 --[[
