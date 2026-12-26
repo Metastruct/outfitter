@@ -135,6 +135,7 @@ The amalgamation is a CI build process that bundles Outfitter with all its exter
 |---------|-------------|
 | `outfitter` / `outfitter_cmd` | Chat-style command: `!outfitter <id/url>`, `apply`, `cancel`, etc. |
 | `outfitter_open` | Open the outfit selection GUI (`outfitter_gui_legacy` picks which one) |
+| `outfitter_clear` | Remove your outfit, also `outfitter_reset` and `outfitter_cancel` |
 | `outfitter_about` | Open about/credits dialog |
 | `outfitter_blacklist_clear` | Clear the crash blacklist |
 | `outfitter_blacklist_dump` | Dump the crash blacklist |

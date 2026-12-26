@@ -311,6 +311,10 @@ concommand.Add(Tag .. '_reset', function()
 	UICancelAll()
 end, nil, "Reset outfit to default player model")
 
+concommand.Add(Tag .. '_clear', function()
+	UICancelAll()
+end, nil, "Remove your outfit, the same as outfitter_reset")
+
 concommand.Add(Tag, function(_, _, args, line)
 	if not line then
 		chat.AddText(L"outfitter_warnoutdatedaddon")
